@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mission Control · Vertical test fire 02</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;--a:#55ebcd;--b:#50bdff;--p:#ff78c5;--y:#ffce62;--mut:#91a5bc;--line:#26394c;--pane:#101d2b}
+body{margin:0;background:#07101b;color:#e9f4ff;font:14px system-ui,sans-serif}
+main{max-width:1700px;margin:auto;padding:0 clamp(10px,2vw,32px) 14px}
+header,.row,.controls,.tabs,.legend{display:flex;align-items:center;gap:10px}header{min-height:70px;gap:13px}
+svg{width:36px;height:36px}h1{font-size:18px;letter-spacing:.12em;margin:0}small,.meta,h2,.tag{font:600 11px/1.4 'Consolas',monospace;letter-spacing:.1em;color:var(--mut);text-transform:uppercase}
+.push{margin-left:auto}.tag{border:1px solid #25615d;color:var(--a);background:#113132;border-radius:5px;padding:5px 9px}
+button,select{color:#e3eff9;background:#182b3e;border:1px solid #31475c;border-radius:6px;font:600 12px system-ui;padding:7px 10px;cursor:pointer}
+button:hover,select:hover{border-color:var(--a)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid white}
+.active,#play{background:var(--a);color:#072021;border-color:transparent}#play{min-width:86px;font-size:14px}
+section,.stats,footer{border:1px solid var(--line);border-radius:12px;background:var(--pane);overflow:hidden}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);padding:14px 0;margin-bottom:12px}
+.stats div{padding:0 1.6vw;border-left:1px solid var(--line)}.stats div:first-child{border:0}
+strong,output,.num,#panel text{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+.stats strong{display:block;font-size:clamp(19px,2vw,32px);margin-top:4px}.stats span,article span{font-size:13px;font-weight:400;color:var(--mut)}
+.grid{display:grid;grid-template-columns:minmax(215px,22fr) minmax(360px,53fr) minmax(235px,25fr);gap:12px;min-height:455px;height:clamp(455px,calc(100dvh - 334px),820px)}
+section{display:flex;flex-direction:column;min-width:0}
+h2{margin:0;color:#d2e3f3;display:flex;align-items:center;gap:8px;height:48px;padding:0 14px;border-bottom:1px solid var(--line);flex-shrink:0}
+h2 b{color:var(--a)}h2 button{font-size:11px;padding:5px 8px;letter-spacing:0}
+article{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 12px 4px;border-bottom:1px solid var(--line)}
+article select{background:transparent;padding:3px 1px;border:none;color:#bbcee0;min-width:0;max-width:55%}option{background:#14273a}article strong{font-size:15px;white-space:nowrap}
+canvas{display:block;width:100%;height:100%}.stage{flex:1;position:relative;min-height:0}.stage canvas{position:absolute;inset:0}
+#scene,#model{touch-action:none;cursor:grab}#scene:active,#model:active{cursor:grabbing}
+#views{display:flex;gap:4px}.legend{flex-wrap:wrap;font-size:11px;color:#c0d1e0;justify-content:center;gap:14px;padding:9px;border-top:1px solid var(--line)}
+.legend i{display:inline-block;width:16px;vertical-align:middle;margin-right:5px;border-top:2px solid}
+.controls{border-top:1px solid var(--line);padding:9px 12px;font-size:12px;color:#c2d2e4;flex-wrap:wrap}
+.controls select{padding:4px}.controls label{display:flex;align-items:center;gap:5px}.controls input[type=range]{width:70px;min-width:45px;flex:1}
+input{accent-color:var(--a);cursor:pointer}#ahead{accent-color:var(--p)}
+#angles{text-align:center;font:12px Consolas,monospace;color:#bdd0e2;padding:6px}
+#wind{height:94px;border-top:1px solid var(--line)}
+footer{margin-top:12px;padding:12px 16px}.timeline{position:relative;flex:1;min-width:130px}
+#time{width:100%;margin:5px 0;display:block}.phases{display:grid;grid-template-columns:1fr 2fr 3fr;gap:3px;font-size:10px;letter-spacing:.06em;color:var(--mut)}
+.phases span{border-top:2px solid #415973;padding-top:4px}#clock{min-width:78px}#note{display:flex;justify-content:space-between;color:#8ca2b9;font-size:11px;gap:10px;margin:10px 2px}
+#resetView{position:absolute;bottom:9px;right:10px;background:#0d1c2be6}.tip{position:absolute;bottom:15px;left:12px;color:#c4d9e9;font-size:11px;pointer-events:none}
+@media(max-width:960px){.grid{grid-template-columns:1fr 1fr;height:auto}.center{grid-column:1/-1;grid-row:1;height:520px}.side{height:450px}header .meta{display:none}}
+@media(max-width:620px){header{gap:7px;flex-wrap:wrap;padding:10px 0}h1{font-size:13px}header svg{width:24px}header .tag{font-size:9px;padding:3px}header button{padding:6px}header .push{margin-left:0}.stats{grid-template-columns:repeat(3,1fr);row-gap:14px}.stats div{padding-left:10px}.stats small{font-size:9px}.grid{display:flex;flex-direction:column}.center{order:-2;height:460px}.att{order:-1;height:400px}.controls{gap:6px}.controls label{font-size:11px}.transport{flex-wrap:wrap}.timeline{order:5;flex-basis:100%}#note{flex-direction:column}.legend{gap:8px}h2{padding:0 10px}.tip{font-size:10px}.transport{gap:7px}footer{padding:10px}.stats strong{font-size:17px}}
+@media(max-width:960px){footer{position:sticky;bottom:4px;z-index:2;box-shadow:0 0 18px #050c17}}
+@media(max-width:420px){.controls{padding:8px}.controls select{padding:3px}.legend{font-size:10px}.stats div{padding-left:7px}.tag{letter-spacing:0}h2{font-size:10px}.stats span{font-size:11px}h2 button{padding:5px 6px}.controls input#gusts{min-width:0;width:14px}.stats strong{font-size:16px}}
+</style><style>
+.toolnav{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
+.toolnav a{color:#b9d0e5;text-decoration:none;font-size:13px;border-radius:6px;padding:6px 10px}
+.toolnav a:first-child{margin-right:auto;padding-left:0}
+.toolnav a[aria-current],.toolnav a:hover{color:var(--a);background:#133338}
+@media(max-width:540px){.toolnav a{font-size:11px;padding:6px 4px}}
+</style><style>
+.replay{height:clamp(390px,55vh,680px);display:grid;grid-template-columns:1.1fr 1fr;gap:12px}
+#track{touch-action:none;cursor:grab}#chart{cursor:crosshair;touch-action:pan-y}
+#info{font-size:13px;color:#b7cbdc;line-height:1.6;max-width:920px}
+.legend{min-height:40px;text-align:center}.stats strong{font-size:clamp(16px,1.8vw,27px)}
+#time{flex:1;min-width:110px}#clock{min-width:98px}header{flex-wrap:wrap}
+@media(max-width:760px){.replay{height:auto;grid-template-columns:1fr}.replay section{height:350px}#time{flex-basis:100%;order:6}footer .row{flex-wrap:wrap}.meta{display:block}}
+</style><style>
+.dashboard{display:grid;grid-template-columns:1.08fr 1fr;gap:12px}
+.dashboard h2{flex-shrink:0}.plots{display:grid;grid-template-rows:repeat(2,1fr);gap:12px}
+#panel{background:var(--pane);min-height:0;flex:1;display:grid;place-items:center;position:relative;cursor:zoom-in}
+#diagramLabels text{fill:#e9f4ff;font-weight:600;letter-spacing:.035em;text-anchor:middle}
+#panel svg{position:absolute;width:1122px;height:1580px;top:50%;left:50%;transform:translate(-50%,-50%) scale(var(--fit,.25));will-change:transform}
+#panel:focus-visible{outline:2px solid var(--a);outline-offset:-3px}
+.diagram-link{margin-left:auto}
+#diagram.expanded{position:fixed;inset:2vh 2vw;z-index:10;box-shadow:0 0 0 100vmax #030913e8}
+#diagram.expanded #panel{cursor:zoom-out;aspect-ratio:auto;flex:1;max-height:none}
+body:has(#diagram.expanded){overflow:hidden}
+@media(max-width:900px){#panel{aspect-ratio:1122/1580;width:100%;max-height:620px;min-height:0}}
+.dashboard canvas{cursor:crosshair;touch-action:pan-y}
+.key{display:flex;gap:14px;padding:7px 12px;justify-content:center;font:12px Consolas,monospace;flex-wrap:wrap}
+.key label{display:flex;align-items:center;gap:4px;cursor:pointer}.key input{accent-color:currentColor;margin:0}
+@media(min-width:901px){.dashboard{height:clamp(525px,calc(100dvh - 380px),780px)}}
+@media(max-width:900px){.dashboard{grid-template-columns:1fr}.plots section{height:260px}#panel{flex:auto}.stats{grid-template-columns:repeat(3,1fr);gap:12px 0}footer .row{flex-wrap:wrap}#time{order:6;flex-basis:100%}}
+@media(max-width:540px){.stats strong{font-size:15px}.stats span{font-size:10px}.stats small{letter-spacing:0}.key{gap:9px;font-size:11px}.transport{gap:5px}#clock{min-width:64px}footer button{padding:6px}#play{min-width:71px}}
+.footnote{font-size:13px;color:#b7cbdc;line-height:1.6;margin-top:14px;max-width:920px}</style></head><body><main>
+<nav class="toolnav" aria-label="Mission Control"><a href="../index.html#tools">← Projects / Tools</a><a href="methalox.html">PTR Launch 1</a><a href="flight-sim.html">Simulator</a><a aria-current="page" href="vtf2.html">VTF 2</a></nav>
+<header><h1>VERTICAL TEST FIRE 02</h1><span class="tag">RECORDED TEST</span><span class="meta push">UCI Rocket Project · Mission Control</span></header>
+<div class="stats" id="stats"></div>
+<div class="dashboard">
+<section id="diagram"><h2><b>01</b> Test diagram
+<button class="diagram-link" id="expand" aria-expanded="false" aria-controls="panel">Expand</button></h2>
+<div id="panel">
+<svg viewBox="0 0 1122 1580" role="img" aria-label="VTF 2 test illustration">
+ <defs>
+  <filter id="flatPalette" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feFlood flood-color="#101d2b" result="base"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  6.6 12.98 2.42 0 -2.43333" result="mask"/>
+    <feFlood flood-color="#30445b" result="paint"/>
+    <feComposite in="paint" in2="mask" operator="in" result="layer"/>
+    <feComposite in="layer" in2="base" operator="over" result="steel"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  22.0 -11.0 -11.0 0 -2.51961" result="mask"/>
+    <feFlood flood-color="#623455" result="paint"/>
+    <feComposite in="paint" in2="mask" operator="in" result="layer"/>
+    <feComposite in="layer" in2="steel" operator="over" result="rose"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -15.4 -6.6 22.0 0 -3.64118" result="mask"/>
+    <feFlood flood-color="#205275" result="paint"/>
+    <feComposite in="paint" in2="mask" operator="in" result="layer"/>
+    <feComposite in="layer" in2="rose" operator="over" result="sky"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -11.0 22.0 -11.0 0 -1.48431" result="mask"/>
+    <feFlood flood-color="#195655" result="paint"/>
+    <feComposite in="paint" in2="mask" operator="in" result="layer"/>
+    <feComposite in="layer" in2="sky" operator="over" result="leaf"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  22.0 -11.0 -11.0 0 -10.54314" result="mask"/>
+    <feFlood style="flood-color:var(--p)" result="paint"/>
+    <feComposite in="paint" in2="mask" operator="in" result="layer"/>
+    <feComposite in="layer" in2="leaf" operator="over" result="redAccent"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -22.0 0.0 22.0 0 -13.73529" result="mask"/>
+    <feFlood style="flood-color:var(--b)" result="paint"/>
+    <feComposite in="paint" in2="mask" operator="in" result="layer"/>
+    <feComposite in="layer" in2="redAccent" operator="over" result="blueAccent"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -11.0 22.0 -11.0 0 -7.26471" result="mask"/>
+    <feFlood style="flood-color:var(--a)" result="paint"/>
+    <feComposite in="paint" in2="mask" operator="in" result="layer"/>
+    <feComposite in="layer" in2="blueAccent" operator="over" result="greenAccent"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  7.26 9.68 5.06 0 -16.32353" result="mask"/>
+    <feFlood flood-color="#e6f1ff" result="paint"/>
+    <feComposite in="paint" in2="mask" operator="in" result="layer"/>
+    <feComposite in="layer" in2="greenAccent" operator="over" result="ink"/>
+  </filter>
+ </defs>
+ <image href="vtf2-diagram.png" width="1122" height="1402" filter="url(#flatPalette)"/>
+ <g id="effect" transform="translate(561 1287)" pointer-events="none">
+  <g id="flame"><path fill="#ff663d"/><path fill="#ffc956"/><path fill="#fff8df"/></g>
+  <g id="mist" fill="#f3f9ff" opacity=".9"></g>
+ </g>
+ <g id="tankFaces" aria-hidden="true">
+  <path fill="#195655" d="M475 116 Q475 82 561 82 Q647 82 647 116 V255 Q647 293 561 293 Q475 293 475 255Z"/>
+  <path fill="#623455" d="M252 476 Q252 438 335 438 Q418 438 418 476 V659 Q418 696 335 696 Q252 696 252 659Z"/>
+  <path fill="#205275" d="M703 476 Q703 438 786 438 Q869 438 869 476 V659 Q869 696 786 696 Q703 696 703 659Z"/>
+ </g>
+ <g id="diagramLabels">
+  <g transform="translate(561 189)" font-size="26"><rect x="-83.0" y="-41.0" width="166" height="82" fill="#195655"/><text y="-6.0">PRESSURANT</text><text y="22.1">TANK</text></g>
+  <g transform="translate(880 175)" font-size="30"><rect x="-108.0" y="-38.0" width="216" height="76" fill="var(--pane)"/><text y="-6.9">PRESSURANT</text><text y="25.5">TANK PT</text></g>
+  <g transform="translate(104 454)" font-size="25"><rect x="-55.0" y="-25.0" width="110" height="50" fill="var(--pane)"/><text y="7.8">TANK PT</text></g>
+  <g transform="translate(1018 454)" font-size="25"><rect x="-55.0" y="-25.0" width="110" height="50" fill="var(--pane)"/><text y="7.8">TANK PT</text></g>
+  <g transform="translate(335 585)" font-size="35"><rect x="-76.0" y="-45.0" width="152" height="90" fill="#623455"/><text y="-8.1">FUEL</text><text y="29.8">TANK</text></g>
+  <g transform="translate(786 585)" font-size="30"><rect x="-76.0" y="-45.0" width="152" height="90" fill="#205275"/><text y="-6.9">OXIDIZER</text><text y="25.5">TANK</text></g>
+  <g transform="translate(443 755)" font-size="23"><rect x="-77.0" y="-26.5" width="154" height="53" fill="var(--pane)"/><text y="-5.3">FUEL</text><text y="19.6">INJECTOR PT</text></g>
+  <g transform="translate(674 755)" font-size="23"><rect x="-77.0" y="-26.5" width="154" height="53" fill="var(--pane)"/><text y="-5.3">OXIDIZER</text><text y="19.6">INJECTOR PT</text></g>
+  <g transform="translate(562 1003)" font-size="28"><rect x="-87.5" y="-42.0" width="175" height="84" fill="#30445b"/><text y="-6.4">COMBUSTION</text><text y="23.8">CHAMBER</text></g>
+  <g transform="translate(752 1034)" font-size="23"><rect x="-66.0" y="-18.0" width="132" height="36" fill="#30445b"/><text y="7.1">LOAD CELL</text></g>
+  <g transform="translate(562 1202)" font-size="32"><rect x="-60.0" y="-22.0" width="120" height="44" fill="#30445b"/><text y="9.9">NOZZLE</text></g>
+  <g transform="translate(734 177)" font-size="29"><circle r="24" fill="var(--pane)"/><text y="9">PT</text></g>
+  <g transform="translate(194 454)" font-size="29"><circle r="24" fill="var(--pane)"/><text y="9">PT</text></g>
+  <g transform="translate(928 454)" font-size="29"><circle r="24" fill="var(--pane)"/><text y="9">PT</text></g>
+  <g transform="translate(443 812)" font-size="29"><circle r="24" fill="var(--pane)"/><text y="9">PT</text></g>
+  <g transform="translate(682 812)" font-size="29"><circle r="24" fill="var(--pane)"/><text y="9">PT</text></g>
+ </g>
+ <g id="readings" text-anchor="middle"></g>
+</svg></div></section>
+<div class="plots">
+<section><h2><b>02</b> Pressure <small class="push">% of peak</small></h2><div class="stage"><canvas id="pressure" aria-label="Pressure readings over 20 seconds"></canvas></div><div class="key" id="pk"></div></section>
+<section><h2><b>03</b> Thrust <small class="push">% of peak</small></h2><div class="stage"><canvas id="force" aria-label="Relative average thrust over 20 seconds"></canvas></div><div class="key" id="fk"></div></section>
+</div></div>
+<footer><div class="row transport"><button id="play">▶ Play</button><button id="restart" aria-label="Rewind">|◀</button><strong id="clock"></strong>
+<input type="range" min="0" max="20" step=".1" id="time" aria-label="Time within recording">
+<select id="speed" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+<label><input type="checkbox" id="loop">Loop</label></div></footer>
+<div class="footnote">Each trace shows a percentage of its own peak in this recording. The flame follows the recorded average thrust. The white plume illustrates a possible purge after the burn. Gas identity and fuel status were not measured by these channels. Select either chart to move the shared cursor.</div>
+</main>
+<script>
+'use strict';
+const [pressure,load]=[[[100,100,100],[100,100,100],[100,100,100],[97,98,100],[95,96,100],[95,94,100],[94,94,100],[94,94,99],[94,94,98],[94,94,97],[95,94,97],[94,95,96],[94,95,95],[94,95,94],[94,95,94],[94,95,93],[94,95,92],[94,95,91],[93,95,91],[93,95,90],[93,95,89],[93,95,88],[93,95,88],[92,95,87],[92,95,86],[92,94,85],[92,94,85],[92,94,84],[91,94,83],[91,94,83],[91,94,82],[91,93,81],[91,93,80],[90,93,79],[90,93,79],[90,93,78],[90,93,77],[90,92,77],[89,92,76],[89,92,75],[89,92,74],[89,91,74],[89,91,73],[89,91,72],[88,91,72],[88,91,71],[88,91,70],[88,90,69],[88,90,69],[88,90,68],[88,90,67],[87,90,66],[87,90,66],[87,90,65],[87,90,64],[87,90,63],[87,90,62],[87,90,62],[87,90,61],[86,90,60],[86,90,59],[86,90,58],[86,90,58],[86,90,57],[86,90,56],[86,90,55],[86,90,54],[86,90,54],[86,89,53],[85,89,52],[85,88,51],[84,88,51],[84,87,50],[83,87,49],[83,87,48],[82,87,47],[82,87,47],[81,87,46],[81,87,45],[80,86,44],[80,85,44],[79,84,43],[79,83,42],[78,82,41],[78,82,40],[77,81,39],[77,80,38],[76,79,37],[75,78,36],[75,78,35],[75,77,34],[74,76,33],[74,76,32],[73,75,31],[73,74,30],[72,74,29],[72,73,28],[72,73,27],[71,72,27],[71,71,25],[70,71,24],[70,70,24],[69,70,23],[68,69,22],[68,69,21],[68,68,20],[67,66,20],[66,66,19],[66,65,18],[65,64,18],[64,63,17],[63,62,17],[63,61,16],[62,60,16],[61,59,15],[60,59,15],[60,58,14],[59,57,14],[58,56,14],[57,55,13],[56,54,13],[56,53,13],[54,53,12],[54,52,12],[53,51,12],[53,50,11],[51,49,11],[51,49,11],[50,48,11],[50,47,10],[48,46,10],[48,46,10],[47,45,10],[46,44,10],[45,44,9],[45,43,9],[44,42,9],[43,42,9],[43,41,9],[42,40,8],[42,40,8],[41,39,8],[40,39,8],[39,38,8],[39,37,8],[38,37,8],[38,36,7],[37,36,7],[36,35,7],[36,35,7],[35,34,7],[35,33,7],[34,33,7],[34,32,7],[33,32,6],[33,31,6],[32,31,6],[31,31,6],[31,30,6],[31,29,6],[30,29,6],[30,29,6],[29,28,6],[29,28,6],[28,27,5],[28,27,5],[27,26,5],[27,26,5],[26,26,5],[26,25,5],[26,25,5],[25,25,5],[25,24,5],[24,24,5],[24,23,5],[23,23,4],[23,23,4],[23,22,4],[23,22,4],[22,22,4],[22,21,4],[21,21,4],[21,21,4],[21,20,4],[20,20,4],[20,20,4],[20,20,4],[19,19,4],[19,19,4],[19,19,4],[19,18,3],[18,18,3],[18,18,3],[18,17,3],[17,17,3],[17,17,3],[17,17,3],[17,16,3],[16,16,3],[16,16,3],[16,16,3]],[0,0,0,11,17,16,14,18,32,41,46,53,59,63,67,69,70,72,73,75,76,77,79,82,83,86,88,88,91,92,93,94,94,94,96,97,98,99,100,99,100,99,99,98,98,97,97,96,96,96,95,95,95,95,94,94,94,93,93,93,92,93,91,90,86,80,76,69,62,54,44,34,30,27,25,20,12,8,4,2,2,2,2,2,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]];
+const $=id=>document.getElementById(id),PI=Math.PI,mut='#9bb1c7',clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+new ResizeObserver(([entry])=>{
+ const {width,height}=entry.contentRect;
+ $('panel').style.setProperty('--fit',Math.min(width/1122,height/1580));
+}).observe($('panel'));
+function expandDiagram(show){
+ $('diagram').classList.toggle('expanded',show);
+ $('expand').textContent=show?'Close':'Expand';
+ $('expand').setAttribute('aria-expanded',String(show));
+}
+$('panel').onclick=$('expand').onclick=()=>expandDiagram(!$('diagram').classList.contains('expanded'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')expandDiagram(false)});
+function context(c){
+ let w=c.clientWidth,h=c.clientHeight,r=Math.min(devicePixelRatio||1,2);
+ if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}
+ let g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return [g,w,h]
+}
+function path(g,pts,color,width=1,dash=[],fill=false){
+ if(!pts.length)return;g.beginPath();for(let [x,y] of pts)g.lineTo(x,y);
+ if(fill){g.closePath();g.fillStyle=color;g.fill()}else{g.setLineDash(dash);g.strokeStyle=color;g.lineWidth=width;g.stroke();g.setLineDash([])}
+}
+function dot(g,x,y,r,c){g.beginPath();g.arc(x,y,r,0,2*PI);g.fillStyle=c;g.fill()}
+function text(g,s,x,y,c=mut,size=11,align='left'){g.font='600 '+size+'px Consolas, monospace';g.textAlign=align;g.fillStyle=c;g.fillText(s,x,y)}
+
+
+const palette=getComputedStyle(document.documentElement);
+const colors=['--p','--b','--a','--y'].map(key=>palette.getPropertyValue(key).trim()),names=['Fuel','Oxidizer','Pressurant','Avg thrust'];
+let t=6,playing=false,raf=0,last=0;
+$('stats').innerHTML=['Log time',...names].map((n,i)=>'<div><small>'+n+'</small><strong id="s'+i+'"></strong></div>').join('');
+names.forEach((name,i)=>{
+ const label=document.createElement('label');
+ label.style.color=colors[i];
+ label.innerHTML='<input type="checkbox" checked id="trace'+i+'">'+name;
+ $(i<3?'pk':'fk').append(label);
+ $('trace'+i).onchange=render
+});
+function graph(id,idx){
+ const [g,w,h]=context($(id)),pt=id==='pressure',left=39,right=w-14,base=h-26;
+ const X=u=>left+u/20*(right-left),Y=v=>base-v*(base-12)/100;
+ for(let j=0;j<=100;j+=25){
+  path(g,[[left,Y(j)],[right,Y(j)]],'#283d50');
+  text(g,j,left-7,Y(j)+3,mut,10,'right')
+ }
+ for(let u=0;u<=20;u+=5){text(g,u+'s',X(u),h-7,mut,10,'center');path(g,[[X(u),12],[X(u),base]],'#223448')}
+ for(let k of pt?[0,1,2]:[3]){
+  if(!$('trace'+k).checked)continue;
+  const values=pt?pressure.map(r=>r[k]):load;
+  path(g,values.map((v,j)=>[X(j/10),Y(v)]),colors[k],1.8,k===1?[5,3]:[]);
+  dot(g,X(t),Y(values[idx]),3.5,colors[k])
+ }
+ path(g,[[X(t),8],[X(t),base]],'#eeeeee',1.2,[3,3]);
+}
+// Display cues from the archived average trace. The replay contains no raw force values.
+const burnStart=0.25358,burnEnd=7.8616;
+const badges=[[114,544],[1006,544],[886,271],[944,1128]];
+$('readings').innerHTML=badges.map(([x,y],k)=>`
+ <g transform="translate(${x} ${y})" fill="${colors[k]}">
+  <rect x="-93" y="-43" width="186" height="86" rx="17" fill="#07121f" stroke="${colors[k]}" stroke-width="3"/>
+  <text id="badge${k}" y="19" font-size="59" font-weight="bold"/>
+ </g>`).join('');
+const clouds=Array.from({length:40},()=>{
+ const bubble=document.createElementNS('http://www.w3.org/2000/svg','circle');
+ $('mist').append(bubble);return bubble
+});
+function animateDiagram(idx){
+ [...pressure[idx],load[idx]].forEach((v,k)=>$('badge'+k).textContent=v+'%');
+ const fire=t>=burnStart&&t<burnEnd;
+ $('flame').style.display=fire?'':'none';
+ $('mist').style.display=t>=burnEnd?'':'none';
+ if(t<burnStart)return;
+ if(fire){
+  const strength=Math.sqrt(load[idx]/100);
+  [...$('flame').children].forEach((p,k)=>{
+   const w=100-21*k,len=(118+139*strength)*(1-.24*k);
+   const x=12*Math.sin(28*t+k),y=len*(.95+.06*Math.sin(47*t+2*k));
+   p.setAttribute('d',`M${-w} 0 Q0 8 ${w} 0 Q${w*.95} ${y*.36} ${w*.48} ${y*.65} L${w*.42} ${y*.52} Q${w*.21} ${y*.85} ${x} ${y} Q${-w*.27} ${y*.79} ${-w*.43} ${y*.5} L${-w*.49} ${y*.63} Q${-w} ${y*.31} ${-w} 0Z`)
+  });
+ }else{
+  const elapsed=t-burnEnd;
+  clouds.forEach((p,i)=>{
+   const phase=(elapsed*1.55+i*.137)%1;
+   const radius=15+phase*44;
+   p.setAttribute('cx',Math.sin(2.4*i)*(78+94*phase)+20*phase*Math.sin(4*t+i));
+   p.setAttribute('cy',radius+phase*166);
+   p.setAttribute('r',radius);
+   p.setAttribute('opacity',phase>elapsed*1.55+.08?0:Math.min(.96,(1-phase)*1.7))
+  })
+ }
+}
+function render(){
+ const idx=Math.round(t*10);
+ $('time').value=t;
+ $('s0').textContent=$('clock').textContent=t.toFixed(1)+' s';
+ [...pressure[idx],load[idx]].forEach((v,k)=>{
+  $('s'+(k+1)).textContent=v+'%';
+  $('s'+(k+1)).style.color=colors[k];
+ });
+ animateDiagram(idx);graph('pressure',idx);graph('force',idx)
+}
+function pause(){playing=false;cancelAnimationFrame(raf);$('play').textContent='▶ Play'}
+function seek(value){pause();t=clamp(value,0,20);render()}
+function tick(now){
+ if(!playing)return;
+ t+=(now-last)*.001*Number($('speed').value);last=now;
+ if(t>=20){if($('loop').checked)t%=20;else{t=20;pause()}}
+ render();if(playing)raf=requestAnimationFrame(tick)
+}
+$('play').onclick=()=>{if(playing)return pause();if(t>=20)t=0;playing=true;last=performance.now();$('play').textContent='Ⅱ Pause';raf=requestAnimationFrame(tick)};
+$('time').oninput=e=>seek(+e.target.value);$('restart').onclick=()=>seek(0);
+for(let id of ['pressure','force'])$(id).onclick=e=>seek(20*(e.offsetX-39)/($(id).clientWidth-39-14));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&e.target===document.body){e.preventDefault();$('play').click()}});
+new ResizeObserver(render).observe($('pressure'));window.addEventListener('resize',render);render()
+</script></body></html>

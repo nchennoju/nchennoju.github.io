@@ -312,6 +312,15 @@
   .proj-bg video{position:absolute;inset:-20% 0;width:100%;height:140%;object-fit:cover;opacity:.5;filter:saturate(1.05);will-change:transform}
   .proj-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--overlay),transparent 60%)}
   #projects > .container{position:relative;z-index:1}
+  #tools{scroll-margin-top:90px;display:grid;grid-template-columns:1fr 1.12fr;gap:clamp(18px,3vw,42px);align-items:center;
+    padding:clamp(18px,3vw,36px);margin:0 auto 2.5rem;background:var(--surface);border:1px solid var(--border);border-radius:20px}
+  #tools h3{font-size:.85rem;text-transform:uppercase;letter-spacing:.14em;color:var(--accent)}
+  #tools h4{font-size:clamp(1.5rem,3vw,2.25rem);margin:.4rem 0}
+  #tools p{color:var(--text-dim);margin-bottom:1.3rem}
+  #tools .actions{display:flex;gap:.65rem;flex-wrap:wrap}
+  #tools .btn{font-size:.9rem;padding:.7rem 1rem}
+  #tools img{display:block;width:100%;border-radius:12px;box-shadow:var(--shadow)}
+  @media(max-width:780px){#tools{grid-template-columns:1fr}}
   .filters{display:flex;flex-wrap:wrap;gap:.55rem;justify-content:center;margin-bottom:2.4rem}
   .filters button{
     background:var(--surface);border:1px solid var(--border);color:var(--text-dim);font-weight:500;font-size:.88rem;
@@ -773,7 +782,7 @@
             <div style="position:relative;padding-bottom:56%;border-radius:12px;overflow:hidden">
               <iframe style="position:absolute;inset:0;width:100%;height:100%;border:0" src="https://www.youtube.com/embed/EetdMjNPqK8" title="UCI Rocket Project launch" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
             </div>
-            <p style="text-align:center;color:var(--text-dim);font-size:.86rem;margin-top:.8rem">UCI's first methalox rocket launch</p>
+            <p style="text-align:center;color:var(--text-dim);font-size:.86rem;margin-top:.8rem">PTR Launch 1 · UCI's first methalox rocket launch</p>
             <a class="btn btn-ghost" style="width:100%;justify-content:center;margin-top:.4rem" href="ucirocketproject.html"><i class="fa fa-external-link"></i> Full project deep-dive</a>
           </div>
         </div>
@@ -791,7 +800,7 @@
         <p>I love turning raw sensor streams into insight. Below are interactive plots — pan, zoom, and hover. Full-resolution launch &amp; test-fire telemetry is linked at the bottom.</p>
       </div>
       <div class="plot-tabs reveal">
-        <button class="active" data-plot="alt">Launch Trajectory</button>
+        <button class="active" data-plot="alt">Illustrative trajectory</button>
         <button data-plot="thrust">VTF Thrust &amp; Chamber P</button>
         <button data-plot="skills">Skill Radar</button>
       </div>
@@ -800,7 +809,7 @@
         <div class="plot-panel" id="panel-thrust"><div class="plot-box" id="plot-thrust"></div></div>
         <div class="plot-panel" id="panel-skills"><div class="plot-box" id="plot-skills"></div></div>
         <p class="plot-note">
-          Full interactive telemetry:
+          <a href="tools/methalox.html">PTR Launch 1</a> &nbsp;·&nbsp; <a href="tools/vtf2.html">VTF 2 replay</a> &nbsp;·&nbsp;
           <a href="launch_plot.html" target="_blank" rel="noopener">Launch flight data ↗</a> &nbsp;·&nbsp;
           <a href="vtf_plot.html" target="_blank" rel="noopener">Vertical Test Fire data ↗</a>
         </p>
@@ -823,6 +832,19 @@
         <div class="line"></div>
         <p>30+ projects spanning rocketry, avionics, autonomous vehicles, embedded systems, web apps, and a few fun ones. Filter below.</p>
       </div>
+      <section id="tools" aria-labelledby="tools-title">
+        <div>
+          <h3 id="tools-title">Tools</h3>
+          <h4>Mission Control</h4>
+          <p>Explore two UCI Rocket Project recordings. Explore the GPS track and attitude from PTR Launch 1 or scrub through 20 seconds of tank pressure and thrust from our second vertical test fire. You can also try a simulated flight.</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="tools/methalox.html">Replay PTR Launch 1</a>
+            <a class="btn btn-ghost" href="tools/vtf2.html">Replay VTF 2</a>
+            <a class="btn btn-ghost" href="tools/flight-sim.html">Try simulator</a>
+          </div>
+        </div>
+        <a href="tools/flight-sim.html" aria-label="Open Mission Control simulator"><img loading="lazy" width="1360" height="840" style="height:auto" src="tools/mission-control.png" alt="Mission Control showing a simulated flight path, telemetry and rocket attitude"></a>
+      </section>
       <div class="filters reveal" id="filters"></div>
       <div class="proj-grid" id="projGrid"></div>
       <div class="load-more-wrap"><button class="btn btn-ghost" id="loadMore">Load more projects</button></div>
