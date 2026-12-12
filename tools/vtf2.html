@@ -70,7 +70,7 @@ body:has(#diagram.expanded){overflow:hidden}
 @media(min-width:901px){.dashboard{height:clamp(525px,calc(100dvh - 380px),780px)}}
 @media(max-width:900px){.dashboard{grid-template-columns:1fr}.plots section{height:260px}#panel{flex:auto}.stats{grid-template-columns:repeat(3,1fr);gap:12px 0}footer .row{flex-wrap:wrap}#time{order:6;flex-basis:100%}}
 @media(max-width:540px){.stats strong{font-size:15px}.stats span{font-size:10px}.stats small{letter-spacing:0}.key{gap:9px;font-size:11px}.transport{gap:5px}#clock{min-width:64px}footer button{padding:6px}#play{min-width:71px}}
-.footnote{font-size:13px;color:#b7cbdc;line-height:1.6;margin-top:14px;max-width:920px}</style></head><body><main>
+.footnote{font-size:13px;color:#b7cbdc;line-height:1.6;margin-top:14px;max-width:920px}</style><link rel="stylesheet" href="embed.css"></head><body><main>
 <nav class="toolnav" aria-label="Mission Control"><a href="../index.html#tools">← Projects / Tools</a><a href="methalox.html">PTR Launch 1</a><a href="flight-sim.html">Simulator</a><a aria-current="page" href="vtf2.html">VTF 2</a></nav>
 <header><h1>VERTICAL TEST FIRE 02</h1><span class="tag">RECORDED TEST</span><span class="meta push">UCI Rocket Project · Mission Control</span></header>
 <div class="stats" id="stats"></div>
@@ -271,4 +271,4 @@ for(let id of ['pressure','force'])$(id).onclick=e=>seek(20*(e.offsetX-39)/($(id
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&e.target===document.body){e.preventDefault();$('play').click()}});
 new ResizeObserver(render).observe($('pressure'));window.addEventListener('resize',render);render()
-</script></body></html>
+</script><script src="embed.js"></script></body></html>

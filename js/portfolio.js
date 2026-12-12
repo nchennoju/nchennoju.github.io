@@ -452,7 +452,7 @@
   render();
 
   /* ---------- PLOTLY CHARTS ---------- */
-  var PLOT = { alt: null, thrust: null, skills: null };
+
 
   function themeVals() {
     var cs = getComputedStyle(root);
@@ -476,73 +476,7 @@
     for (var k in (extra || {})) L[k] = extra[k];
     return L;
   }
-  function axis(title) {
-    var t = themeVals();
-    return { title: { text: title, font: { color: t.dim } }, gridcolor: t.grid,
-      zerolinecolor: t.grid, linecolor: t.grid, tickfont: { color: t.dim } };
-  }
   var CFG = { displayModeBar: false, responsive: true };
-
-  // Synthetic-but-representative launch trajectory (13.5s burn, ~9300 ft apogee)
-  function launchData() {
-    var t = [], alt = [], vel = [];
-    var burn = 13.5, apT = 24, land = 95;
-    for (var i = 0; i <= land; i++) {
-      t.push(i);
-      var a;
-      if (i <= burn) a = 2100 * Math.pow(i / burn, 1.7);
-      else if (i <= apT) { var f = (i - burn) / (apT - burn); a = 2100 + (9300 - 2100) * (1 - Math.pow(1 - f, 2)); }
-      else { var f2 = (i - apT) / (land - apT); a = 9300 * (1 - f2) - 400 * Math.sin(f2 * 3); if (a < 0) a = 0; }
-      alt.push(Math.max(0, a));
-    }
-    for (var j = 0; j < alt.length; j++) {
-      var prev = j ? alt[j - 1] : 0;
-      vel.push((alt[j] - prev));
-    }
-    return { t: t, alt: alt, vel: vel, burn: burn };
-  }
-  function drawAlt() {
-    var d = launchData(), th = themeVals();
-    Plotly.react("plot-alt", [
-      { x: d.t, y: d.alt, name: "Altitude (ft)", type: "scatter", mode: "lines",
-        line: { color: th.accent, width: 3, shape: "spline" }, fill: "tozeroy",
-        fillcolor: "rgba(71,171,236,.12)" },
-      { x: d.t, y: d.vel.map(function (v) { return v * 8; }), name: "Velocity (ft/s)", yaxis: "y2",
-        type: "scatter", mode: "lines", line: { color: th.accent2, width: 2, dash: "dot" } }
-    ], baseLayout({
-      xaxis: axis("Time (s)"),
-      yaxis: axis("Altitude (ft)"),
-      yaxis2: { title: { text: "Velocity (ft/s)", font: { color: th.dim } }, overlaying: "y", side: "right",
-        gridcolor: "rgba(0,0,0,0)", tickfont: { color: th.dim }, showgrid: false },
-      shapes: [{ type: "line", x0: d.burn, x1: d.burn, y0: 0, y1: 9300, line: { color: th.dim, width: 1, dash: "dash" } }],
-      annotations: [{ x: d.burn, y: 9300, text: "burnout 13.5s", showarrow: false, font: { color: th.dim, size: 11 }, xanchor: "left" },
-                    { x: 24, y: 9300, text: "apogee ~9,300 ft", showarrow: true, arrowcolor: th.dim, font: { color: th.font, size: 11 }, ay: -28 }]
-    }), CFG);
-    PLOT.alt = 1;
-  }
-  // Representative VTF thrust + chamber pressure (>900 lbf, ~500 psi tanks, 8s burn)
-  function drawThrust() {
-    var t = [], thrust = [], pc = [], burn = 8;
-    for (var i = 0; i <= 100; i++) {
-      var x = i / 10; t.push(x);
-      var base = x < 0.6 ? (x / 0.6) : (x > burn ? Math.max(0, 1 - (x - burn) / 0.5) : 1);
-      var noise = 1 + (Math.sin(x * 9) * 0.02);
-      thrust.push(Math.max(0, base * 950 * noise));
-      pc.push(Math.max(0, base * 500 * (1 + Math.sin(x * 7) * 0.015)));
-    }
-    var th = themeVals();
-    Plotly.react("plot-thrust", [
-      { x: t, y: thrust, name: "Thrust (lbf)", type: "scatter", mode: "lines",
-        line: { color: th.accent, width: 3 }, fill: "tozeroy", fillcolor: "rgba(71,171,236,.12)" },
-      { x: t, y: pc, name: "Chamber P (psi)", yaxis: "y2", type: "scatter", mode: "lines",
-        line: { color: "#ff7a59", width: 2 } }
-    ], baseLayout({
-      xaxis: axis("Time (s)"), yaxis: axis("Thrust (lbf)"),
-      yaxis2: { title: { text: "Pressure (psi)", font: { color: th.dim } }, overlaying: "y", side: "right",
-        showgrid: false, tickfont: { color: th.dim } }
-    }), CFG);
-    PLOT.thrust = 1;
-  }
   function drawSkills() {
     var th = themeVals();
     Plotly.react("plot-skills", [{
@@ -554,64 +488,52 @@
         radialaxis: { visible: true, range: [0, 100], gridcolor: th.grid, tickfont: { color: th.dim }, angle: 90 },
         angularaxis: { gridcolor: th.grid, tickfont: { color: th.font } } }
     }), CFG);
-    PLOT.skills = 1;
+
   }
 
-  function restylePlots() {
-    // redraw whichever plots exist so colors match theme.
-    // Guard: this can be called from applyTheme() before PLOT is initialized
-    // and before Plotly has drawn anything.
-    if (typeof PLOT === "undefined" || !PLOT || !window.Plotly) return;
-    if (PLOT.alt) drawAlt();
-    if (PLOT.thrust) drawThrust();
-    if (PLOT.skills) drawSkills();
-  }
-
-  // Lazy-load the Plotly library (~3.5MB) only when the Data section is near.
-  // This keeps it entirely off the critical path for initial page load.
-  var plotlyState = 0; // 0=not loaded, 1=loading, 2=ready
-  var plotlyQueue = [];
-  function withPlotly(fn) {
-    if (plotlyState === 2) { fn(); return; }
-    plotlyQueue.push(fn);
-    if (plotlyState === 1) return;
-    plotlyState = 1;
-    var s = document.createElement("script");
-    s.src = "https://cdn.plot.ly/plotly-2.32.0.min.js";
-    s.charset = "utf-8";
-    s.onload = function () { plotlyState = 2; plotlyQueue.forEach(function (f) { f(); }); plotlyQueue = []; };
-    s.onerror = function () {
-      plotlyState = 0;
-      var el = document.getElementById("plot-alt");
-      if (el) el.innerHTML = '<p style="color:var(--text-dim);text-align:center;padding:2rem">' +
-        'Charts couldn\'t load — view the full telemetry via the links below.</p>';
+  // Only the skills panel needs Plotly. Keep replays mounted across tab switches.
+  var radarLoading = false;
+  function showRadar() {
+    if (window.Plotly) { drawSkills(); return; }
+    if (radarLoading) return;
+    radarLoading = true;
+    var holder = document.getElementById("plot-skills");
+    holder.textContent = "Loading skill radar…";
+    var script = document.createElement("script");
+    script.src = "https://cdn.plot.ly/plotly-2.32.0.min.js";
+    script.onload = function () {
+      radarLoading = false;
+      holder.textContent = "";
+      if (holder.parentElement.classList.contains("active")) drawSkills();
     };
-    document.head.appendChild(s);
+    script.onerror = function () {
+      radarLoading = false;
+      holder.textContent = "Skill radar unavailable. Select Skill Radar to retry.";
+    };
+    document.head.appendChild(script);
+  }
+  function restylePlots() {
+    if (window.Plotly && document.getElementById("panel-skills").classList.contains("active")) drawSkills();
   }
 
-  // kick off the Plotly fetch a bit before the section is visible, then draw
-  var dataObs = new IntersectionObserver(function (entries) {
-    entries.forEach(function (en) {
-      if (en.isIntersecting) { withPlotly(drawAlt); dataObs.disconnect(); }
-    });
-  }, { rootMargin: "300px 0px", threshold: 0 });
-  dataObs.observe(document.getElementById("data"));
-
-  // plot tab switching
-  document.querySelectorAll(".plot-tabs button").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      document.querySelectorAll(".plot-tabs button").forEach(function (b) { b.classList.remove("active"); });
-      document.querySelectorAll(".plot-panel").forEach(function (p) { p.classList.remove("active"); });
-      btn.classList.add("active");
-      var key = btn.getAttribute("data-plot");
-      document.getElementById("panel-" + key).classList.add("active");
-      withPlotly(function () {
-        if (key === "alt" && !PLOT.alt) drawAlt();
-        if (key === "thrust" && !PLOT.thrust) drawThrust();
-        if (key === "skills" && !PLOT.skills) drawSkills();
-        // Plotly needs a resize nudge when its container was display:none
-        setTimeout(function () { if (window.Plotly) Plotly.Plots.resize("plot-" + key); }, 60);
+  var plotButtons = document.querySelectorAll(".plot-tabs button");
+  plotButtons.forEach(function (button) {
+    button.addEventListener("click", function () {
+      var key = button.dataset.plot;
+      plotButtons.forEach(function (b) {
+        b.classList.toggle("active", b === button);
+        b.setAttribute("aria-pressed", String(b === button));
       });
+      document.querySelectorAll(".plot-panel").forEach(function (panel) {
+        var selected = panel.id === "panel-" + key;
+        var frame = panel.querySelector("iframe");
+        if (frame && !selected && panel.classList.contains("active")) {
+          frame.contentWindow.postMessage("portfolio:pause", "*");
+        }
+        panel.classList.toggle("active", selected);
+        if (selected && frame && !frame.hasAttribute("src")) frame.src = frame.dataset.src;
+      });
+      if (key === "skills") showRadar();
     });
   });
 

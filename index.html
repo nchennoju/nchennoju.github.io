@@ -22,8 +22,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="lib/font-awesome/css/font-awesome.min.css" rel="stylesheet">
-  <!-- Plotly (~3.5MB) is loaded lazily by js/portfolio.js only when the Data
-       section is near the viewport, so it never blocks initial load. -->
+  <!-- The Skill Radar loads Plotly on demand. -->
   <link rel="preconnect" href="https://cdn.plot.ly" crossorigin>
 
   <style>
@@ -361,12 +360,23 @@
   .plot-tabs{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;margin-bottom:1.6rem}
   .plot-tabs button{background:var(--surface);border:1px solid var(--border);color:var(--text-dim);font-family:inherit;font-weight:500;font-size:.9rem;padding:.55rem 1.2rem;border-radius:10px;cursor:pointer;transition:all .25s}
   .plot-tabs button.active{background:var(--accent);color:#fff;border-color:transparent}
-  .plot-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:1.4rem;box-shadow:var(--shadow)}
+  #data .section-head{margin-bottom:1.4rem}
+  #data .plot-tabs{margin-bottom:1rem}
+  .plot-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
   .plot-panel{display:none}
-  .plot-panel.active{display:block;animation:fadeUp .5s ease}
+  .plot-panel.active{display:block}
+  .plot-panel iframe{display:block;border:0;width:100%;height:clamp(540px,66vh,700px);background:#07101b}
   .plot-box{width:100%;height:440px}
-  @media(max-width:640px){.plot-box{height:340px}}
-  .plot-note{color:var(--text-dim);font-size:.9rem;margin-top:1rem;text-align:center}
+  .replay-note{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;justify-content:space-between;color:var(--text-dim);font-size:.85rem;padding:.85rem 1.2rem}
+  .replay-note div{display:flex;gap:1.25rem}
+  .replay-note a{color:var(--accent);font-weight:600}
+  .replay-note a:hover{text-decoration:underline}
+  @media(max-width:640px){
+    .plot-box{height:340px}
+    .plot-tabs button{padding:.6rem .7rem;font-size:.8rem}
+    .plot-panel iframe{height:clamp(545px,75svh,650px)}
+    .replay-note{padding:.8rem;font-size:.78rem}
+  }
 
   /* ============================ CONTACT / FOOTER ============================ */
   .contact{text-align:center}
@@ -795,24 +805,29 @@
     <div class="container">
       <div class="section-head reveal">
         <span class="kicker">Telemetry &amp; analysis</span>
-        <h2>Flight Data</h2>
+        <h2>Flight &amp; Test Data</h2>
         <div class="line"></div>
-        <p>I love turning raw sensor streams into insight. Below are interactive plots — pan, zoom, and hover. Full-resolution launch &amp; test-fire telemetry is linked at the bottom.</p>
+        <p>Explore two UCI Rocket Project recordings. Press play or drag the timeline to inspect a moment.</p>
       </div>
-      <div class="plot-tabs reveal">
-        <button class="active" data-plot="alt">Illustrative trajectory</button>
-        <button data-plot="thrust">VTF Thrust &amp; Chamber P</button>
-        <button data-plot="skills">Skill Radar</button>
+      <div class="plot-tabs reveal" role="group" aria-label="Data view">
+        <button class="active" data-plot="alt" aria-controls="panel-alt" aria-pressed="true">PTR Launch 1</button>
+        <button data-plot="thrust" aria-controls="panel-thrust" aria-pressed="false">VTF 2</button>
+        <button data-plot="skills" aria-controls="panel-skills" aria-pressed="false">Skill Radar</button>
       </div>
       <div class="plot-card reveal d1">
-        <div class="plot-panel active" id="panel-alt"><div class="plot-box" id="plot-alt"></div></div>
-        <div class="plot-panel" id="panel-thrust"><div class="plot-box" id="plot-thrust"></div></div>
+        <div class="plot-panel active" id="panel-alt">
+          <iframe title="PTR Launch 1 recorded flight replay" loading="lazy" src="tools/methalox.html?embed"></iframe>
+          <div class="replay-note"><span>Recorded GPS, altitude and gyro data. The parachute is illustrative.</span>
+            <div><a href="tools/methalox.html">Full replay ↗</a><a href="launch_plot.html" target="_blank" rel="noopener">Flight data ↗</a></div>
+          </div>
+        </div>
+        <div class="plot-panel" id="panel-thrust">
+          <iframe title="VTF 2 pressure and thrust replay" data-src="tools/vtf2.html?embed"></iframe>
+          <div class="replay-note"><span>Each reading is relative to its own peak. Plume effects are illustrative.</span>
+            <div><a href="tools/vtf2.html">Full replay ↗</a><a href="vtf_plot.html" target="_blank" rel="noopener">Test data ↗</a></div>
+          </div>
+        </div>
         <div class="plot-panel" id="panel-skills"><div class="plot-box" id="plot-skills"></div></div>
-        <p class="plot-note">
-          <a href="tools/methalox.html">PTR Launch 1</a> &nbsp;·&nbsp; <a href="tools/vtf2.html">VTF 2 replay</a> &nbsp;·&nbsp;
-          <a href="launch_plot.html" target="_blank" rel="noopener">Launch flight data ↗</a> &nbsp;·&nbsp;
-          <a href="vtf_plot.html" target="_blank" rel="noopener">Vertical Test Fire data ↗</a>
-        </p>
       </div>
     </div>
   </section>

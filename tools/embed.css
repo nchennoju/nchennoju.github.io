@@ -1,0 +1,47 @@
+/* Scoped to the two embedded Mission Control replays. */
+main.compact{display:flex;flex-direction:column;padding:12px;gap:10px;height:100dvh;max-width:none}
+.compact :is(.toolnav,header,#info,.footnote){display:none}
+.compact .stats,.compact footer{flex:none;margin:0;padding:10px 12px}
+.compact .stats strong{font-size:clamp(16px,2vw,23px);margin-top:2px}
+.compact :is(.replay,.dashboard){flex:1;min-height:0;height:auto;gap:10px}
+.compact .replay{grid-template-columns:1fr 1.1fr .93fr}
+.compact .replay section{height:auto;grid-column:auto}
+.compact .dashboard .stage{min-height:0}
+.compact .plots{min-height:0;grid-template-rows:repeat(2,minmax(0,1fr));gap:10px}
+.compact .plots section{height:auto}
+.compact h2{height:40px;padding:0 10px}
+.compact .legend{min-height:36px;padding:6px 9px;text-align:center}
+.compact footer{position:static}
+.compact .view-switch{display:none}
+@media(max-width:950px){
+ main.compact{padding:8px;gap:8px}
+ .compact .view-switch{display:flex;gap:6px}
+ .compact .view-switch button{flex:1;padding:6px 2px}
+ .compact .view-switch [aria-pressed=true]{border-color:var(--a);color:var(--a);background:#103333}
+ .compact :is(.replay,.dashboard){display:flex;flex-direction:column}
+ .compact .plots{display:contents}
+ .compact :is(.replay,.dashboard) section:not(.selected){display:none}
+ .compact .selected{flex:1;min-height:0}
+ .compact #panel{aspect-ratio:auto;flex:1;max-height:none}
+ .compact .stats{padding:9px 0;gap:10px 0}
+ .compact .stats div{padding:0 8px}
+ .compact .stats small{font-size:10px;letter-spacing:.02em}
+ .compact footer .row{gap:6px;flex-wrap:wrap}
+ .compact #time{flex-basis:100%;order:6}
+}
+@media(max-width:650px){
+ .compact .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .compact .stats strong{font-size:14px}
+ .compact .stats small{font-size:9px}
+ .compact footer{padding:9px}
+ .compact footer :is(button,select){padding:6px;font-size:12px}
+ .compact #play{min-width:62px}
+ .compact #clock{min-width:0;font-size:12px}
+ .compact .stats div:nth-child(4){border:0}
+}
+@media(max-width:350px){
+ .compact .stats strong{font-size:12px}
+ .compact h2{letter-spacing:0;gap:5px}
+ .compact footer .row{gap:4px}
+ .compact .stats div{padding:0 4px}
+}
