@@ -155,29 +155,6 @@
   #terminal form,.command-line{color:#62ebbd}
   #terminal input{flex:1;min-width:0;border:none;background:transparent;color:white;font:16px monospace;outline:none}
   #terminal form:focus-within{box-shadow:inset 0 -2px #62ebbd}
-  .wing-marker,.quad-marker{display:none;transform-origin:48px 28px;transition:transform .45s}
-  [data-vehicle="wing"] .wing-marker,[data-vehicle="quad"] .quad-marker{display:inline}
-  [data-vehicle="wing"] .rk-ship,[data-vehicle="quad"] .rk-ship{display:none}
-  [data-phase="takeoff"] .wing-marker,[data-phase="climb"] .wing-marker{transform:rotate(-19deg) scaleY(.75)}
-  [data-phase="approach"] .wing-marker{transform:rotate(11deg) scaleY(.8)}
-  [data-phase="taxi"] .wing-marker,[data-phase="landed"] .wing-marker{transform:scaleY(.55)}
-  .quad-prop,.wing-prop{transform-box:fill-box;transform-origin:center}
-  [data-phase]:not([data-phase="preflight"]):not([data-phase="empty"]) .quad-prop{animation:rotor .12s linear infinite alternate}
-  [data-phase]:not([data-phase="preflight"]):not([data-phase="landed"]) .wing-prop{animation:prop .11s linear infinite alternate}
-  @keyframes rotor{to{transform:scaleX(.22);opacity:.48}}
-  @keyframes prop{to{transform:scaleY(.17)}}
-  [data-phase="hover"] .quad-marker,[data-phase="lift"] .quad-marker{animation:bob 1.7s ease-in-out infinite alternate}
-  @keyframes bob{to{transform:translateY(-7px)}}
-  [data-phase="survey"] .quad-marker{transform:rotate(12deg)}
-  [data-phase="return"] .quad-marker{transform:rotate(-9deg)}
-  [data-phase="empty"] .quad-marker{transform:translateY(8px)}
-  [data-vehicle="quad"] .lh-vel{color:#4bd9a5}
-  [data-vehicle="quad"] .low-charge .lh-vel{color:#ff9864}
-  @media(max-width:700px){
-    [data-vehicle="quad"] #launch-hud .lh-tele{display:inline}
-    [data-vehicle="quad"] .lh-alt{display:none}
-    [data-vehicle="quad"] #launch-hud{max-width:calc(100vw - 95px);gap:.28rem;font-size:.68rem}
-  }
   @media(max-width:860px){
     .nav-links{
       position:fixed;inset:0 0 0 auto;width:min(78vw,320px);flex-direction:column;justify-content:center;
@@ -616,38 +593,9 @@
   #preloader.done{opacity:0;pointer-events:none}
   .loader-ring{width:52px;height:52px;border:4px solid var(--surface-2);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
-    /* Interactive vehicle models */
+  /* Scroll rocket colors */
   :root{--vehicle-body:#747a83;--vehicle-metal:#a1a8b1;--vehicle-trim:#191c22;--vehicle-edge:#bcc6d2}
   [data-theme="light"]{--vehicle-body:#fff;--vehicle-metal:#c2cbd5;--vehicle-trim:#414955;--vehicle-edge:#354152}
-  .vehicle-view{position:relative;width:100%;z-index:1;padding-bottom:1rem}
-  .vehicle-options{display:inline-flex;max-width:100%;padding:4px;gap:2px;border-radius:24px;background:var(--nav-bg);border:1px solid var(--border)}
-  .vehicle-options button{border:none;background:transparent;border-radius:20px;color:var(--text-dim);cursor:pointer;font:600 clamp(.72rem,1.1vw,.88rem) 'Space Grotesk',sans-serif;padding:.65rem clamp(.55rem,1.2vw,1.15rem);white-space:nowrap}
-  .vehicle-options button:hover{color:var(--text)}
-  .vehicle-options button[aria-pressed=true]{background:var(--accent);color:var(--bg)}
-  .vehicle-options button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
-  .hero.has-model{grid-template-columns: minmax(0,610px) minmax(0,690px);justify-content:center;padding-inline:5vw}
-  .has-model .hero-content{text-align:left;width:100%}
-  .has-model .hero-cta{justify-content:flex-start}
-  .has-model h1{font-size:clamp(3.6rem,7vw,6.3rem)}
-  .has-model .typed-wrap{font-size:clamp(1rem,1.75vw,1.4rem);min-height:2.6em}
-  .spacecraft{display:block;position:relative;z-index:1;width:100%;height:auto;aspect-ratio:1.16;touch-action:pan-y;cursor:grab;border-radius:24px;background:radial-gradient(ellipse,#428cff1c,transparent 68%)}
-  .spacecraft:active{cursor:grabbing}
-  .spacecraft:focus-visible{outline:2px solid var(--accent)}
-  @media(max-width:850px) and (orientation:portrait), (max-width:680px){
-    .hero.has-model{grid-template-columns:100%;align-content:center;padding:5rem 4vw 7rem}
-    .has-model .hero-content{text-align:center}
-    .has-model .hero-cta{justify-content:center;gap:.65rem}
-    .has-model .btn{padding:.8rem 1rem}
-    .has-model .eyebrow{font-size:clamp(.58rem,2.7vw,.8rem);margin-bottom:1rem}
-    .has-model h1{font-size:clamp(2.55rem,10.8vw,4.4rem)}
-    .has-model .typed-wrap{margin-bottom:.6rem}
-    .vehicle-view{grid-row:1;padding-bottom:1.6rem}
-    .spacecraft{margin:auto;width:min(100%,43svh,470px);aspect-ratio:1.34}
-  }
-  @media(min-width:681px) and (max-width:850px) and (orientation:landscape){
-    .has-model .btn{padding:.65rem .85rem}
-    .has-model .eyebrow{font-size:.63rem}
-  }
 </style>
 </head>
 
@@ -681,27 +629,6 @@
   <button id="flying-rocket" type="button" title="Liftoff · Click to roll" aria-label="Liftoff · Click to roll" data-phase="liftoff">
     <span class="rk-glyph">
       <svg viewBox="0 0 96 56" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <g class="wing-marker" stroke="var(--vehicle-edge)" stroke-width="1.2">
-          <path fill="var(--vehicle-body)" d="M15 3L82 28 15 53 26 42 44 34 34 28 44 22 26 14Z"/>
-          <path fill="var(--vehicle-metal)" stroke="none" d="M15 3L44 22 26 14Z M15 53L44 34 26 42Z"/>
-          <path fill="#359ffa" stroke="none" d="M34 10L39 12 34 17 30 15Z M34 46L39 44 34 39 30 41Z"/>
-          <path d="M16 4L26 9M16 52L26 47" stroke="#50e2fa" stroke-width="3"/>
-          <path fill="#12273f" d="M49 28Q57 20 73 28Q57 36 49 28Z"/>
-          <path d="M57 26H64" stroke="#52cfff"/>
-          <path class="wing-prop" d="M30 20V36" stroke="var(--vehicle-metal)" stroke-width="3"/>
-        </g>
-        <g class="quad-marker" stroke="var(--vehicle-edge)" stroke-width="1.5">
-          <path d="M23 18L43 30H53L73 18M23 36L43 27H53L73 36" stroke="var(--vehicle-metal)" stroke-width="4"/>
-          <path d="M23 19V15M73 19V15M23 37V33M73 37V33" stroke="var(--vehicle-body)" stroke-width="8"/>
-          <path d="M20 18H26M70 18H76M20 36H26M70 36H76" stroke="#50e2fa" stroke-width="2"/>
-          <path class="quad-prop" d="M9 11H37M9 30H37" stroke="var(--vehicle-metal)" stroke-width="2.5"/>
-          <path class="quad-prop" d="M59 11H87M59 30H87" stroke="var(--vehicle-metal)" stroke-width="2.5"/>
-          <path fill="var(--vehicle-body)" d="M33 25Q35 14 48 14T63 25L58 35Q48 42 38 35Z"/>
-          <path d="M34 25Q48 21 62 25" stroke="#50e2fa" stroke-width="2.6"/>
-          <path d="M44 18H52" stroke="#12273f" stroke-width="2"/>
-          <circle cx="48" cy="35" r="7" fill="#12273f"/><circle cx="48" cy="35" r="4" fill="#175494" stroke="#50e2fa"/>
-          <circle cx="49" cy="34" r="1.4" fill="white" stroke="none"/>
-        </g>
         <g class="rk-ship">
           <g class="rk-air" stroke="#80eaff" stroke-width="2">
             <path d="M16 8h24M5 16h16M9 41h18M25 48h12"/>
@@ -1045,7 +972,6 @@
 
   <button class="back-top" id="backTop" aria-label="Back to top"><i class="fa fa-chevron-up"></i></button>
 
-  <script src="js/spacecraft.js" defer></script>
   <script src="js/portfolio.js" defer></script>
 </body>
 </html>

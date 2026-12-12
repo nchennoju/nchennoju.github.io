@@ -561,37 +561,6 @@
       { id: "contact",    phase: "orbit", label: "Payload Deploy", t: 522, alt: 210, speed: 7800 } // T+08:42
     ];
 
-    // The three illustrative flights share section markers but use different clocks and units.
-    function profile(rows) {
-      return rows.map(function(row,i) {
-        return {id:["home","about","experience","rocket","data","projects","contact"][i],
-          phase:row[0],label:row[1],t:row[2],alt:row[3],speed:row[4]};
-      });
-    }
-    var profiles = {
-      rocket: EVENTS,
-      wing: profile([
-        ["preflight","Preflight",0,0,0],["taxi","Taxi",45,0,3],
-        ["takeoff","Takeoff",80,0,13],["climb","Climb",96,30,18],
-        ["cruise","Cruise",145,105,24],["approach","Approach",310,65,17],
-        ["landed","Landed",360,0,0]
-      ]),
-      quad: profile([
-        ["preflight","Preflight",0,0,100],["arm","Armed",18,0,99],
-        ["lift","Takeoff",25,0,97],["hover","Hover",60,15,90],
-        ["survey","Survey",240,45,68],["return","Return home",720,30,24],
-        ["empty","Battery empty",960,0,0]
-      ])
-    };
-    var mode="rocket";
-    document.addEventListener("vehiclechange",function(){
-      mode=root.dataset.vehicle;
-      EVENTS=profiles[mode];
-      lastIdx=-1;
-      lastLabel=null;
-      measure();
-      update();
-    });
     var clockEl = hud ? hud.querySelector(".lh-clock") : null;
     var eventEl = hud ? hud.querySelector(".lh-event") : null;
     var altEl   = hud ? hud.querySelector(".lh-alt") : null;
@@ -682,16 +651,14 @@
         speed += (nxt.speed - cur.speed) * frac;
       }
       if (clockEl) clockEl.textContent = fmt(tsec);
-      var label = mode==="quad" && innerWidth<=420 && cur.phase==="empty" ? "Landed" : cur.label;
+      var label = cur.label;
       if (eventEl && label !== lastLabel) {
         eventEl.textContent = label;
         lastLabel = label;
       }
 
-      if (altEl) altEl.textContent = Math.round(altitude) + (mode==="rocket" ? "\u00a0km" : "\u00a0m");
-      if (velEl) velEl.textContent = mode==="quad" ? (idx===EVENTS.length-1 ? 0 : Math.ceil(speed))+"%" :
-        Math.round(speed).toLocaleString()+"\u00a0m/s";
-      if (hud) hud.classList.toggle("low-charge",mode==="quad" && speed<=20);
+      if (altEl) altEl.textContent = Math.round(altitude) + "\u00a0km";
+      if (velEl) velEl.textContent = Math.round(speed).toLocaleString()+"\u00a0m/s";
 
       if (idx !== lastIdx) {
         var forward = lastIdx !== -1 && idx > lastIdx;
@@ -1134,7 +1101,7 @@
     add("help", "Show all commands · tap to run", showHelp);
     add("liftoff", "Start countdown with sound · Esc to abort", () => { close(); secrets.liftoff(); });
     add("scrub", "Run the Konami launch scrub", () => { close(); secrets.scrub(); });
-    add("roll", "Roll the selected vehicle", () => {
+    add("roll", "Roll the scroll rocket", () => {
       if (reduceMotion) return print("Roll disabled by reduced motion.");
       close(); document.getElementById("flying-rocket").click();
     });
@@ -1150,13 +1117,6 @@
     add("note", "Read the developer console greeting", () => print(secrets.greeting));
     for (const [name,id] of Object.entries(secrets.events)) {
       add(name, "Jump to " + document.querySelector("#"+id+" h2").textContent, () => { close(); secrets.jump(name); });
-    }
-    for (const [name,index] of [["rocket",0],["wing",1],["quad",2]]) {
-      add(name, "Show the " + ["rocket","flying wing","quadcopter"][index] + " in 3D", () => {
-        const button = document.querySelectorAll(".vehicle-options button")[index];
-        if (!button) return print("3D view unavailable.");
-        button.click(); jump("home");
-      });
     }
     for (const [name,plot,label] of [["ptr","alt","PTR Launch 1"],["vtf","thrust","VTF 2"],["skills","skills","skill radar"]]) {
       add(name, "Show " + label, () => {
