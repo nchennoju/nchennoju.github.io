@@ -1,6 +1,28 @@
 // Compact controls for the homepage. Standalone replays keep their own navigation.
 (function () {
-  if (window.parent === window || !new URLSearchParams(location.search).has('embed')) return;
+  const embedded = window.parent !== window && new URLSearchParams(location.search).has('embed');
+  const system = matchMedia('(prefers-color-scheme: light)');
+  function syncTheme() {
+    let theme;
+    try {
+      theme = embedded ? parent.document.documentElement.dataset.theme : localStorage.getItem('nc-theme');
+    } catch (_) { /* Storage or parent access may be unavailable. */ }
+    theme = theme || (system.matches ? 'light' : 'dark');
+    if (document.documentElement.dataset.theme === theme) return;
+    document.documentElement.dataset.theme = theme;
+    refreshPalette();
+    render();
+  }
+  if (embedded && window.frameElement) {
+    new MutationObserver(syncTheme).observe(parent.document.documentElement, {
+      attributes:true, attributeFilter:['data-theme']
+    });
+  } else {
+    system.addEventListener('change', syncTheme);
+    window.addEventListener('storage', syncTheme);
+  }
+  syncTheme();
+  if (!embedded) return;
   const main = document.querySelector('main');
   const flight = document.querySelector('.replay');
   const group = flight || document.querySelector('.dashboard');

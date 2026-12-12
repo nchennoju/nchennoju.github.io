@@ -45,3 +45,26 @@ main.compact{display:flex;flex-direction:column;padding:12px;gap:10px;height:100
  .compact footer .row{gap:4px}
  .compact .stats div{padding:0 4px}
 }
+
+/* Shared replay palette for the full pages and compact homepage views. */
+:root{--tick:#9bb1c7;--grid:#294056;--ground:#122e40;--mesh:#24465c;--guide:#28506a;--trace:#435f79;--cursor:#eee;--cord:#d4e7fa8c}
+:root[data-theme=light]{
+ color-scheme:light;
+ --a:#007362;--b:#006bb0;--p:#ab266d;--y:#995700;
+ --pane:#fff;--line:#cad7e4;--mut:#51657c;--tick:#475f77;
+ --grid:#d5e0ec;--ground:#eaf4fc;--mesh:#b8d2e4;--guide:#739ab7;
+ --trace:#8babc4;--cursor:#243a52;--cord:#6886a4;
+}
+[data-theme=light] body{background:#eef3f9;color:#14243b}
+[data-theme=light] :is(h2,.tip,.legend,.controls,#angles,#note,#info,.footnote,.toolnav a){color:#3c526c}
+[data-theme=light] :is(button,select,option,#resetView){background:#f4f7fc;color:#213c58;border-color:#b9cadd}
+[data-theme=light] :is(button,select,input):focus-visible{outline-color:var(--b)}
+[data-theme=light] :is(button,select):hover{border-color:var(--a)}
+[data-theme=light] :is(.active,#play){background:var(--a);color:white;border-color:transparent}
+[data-theme=light] :is(.tag,.toolnav a[aria-current],.toolnav a:hover,.view-switch [aria-pressed=true]){background:#dcf6f0;color:var(--a);border-color:var(--a)}
+[data-theme=light] #chuteCue{color:#9a4200}
+[data-theme=light] footer{box-shadow:none}
+[data-theme=light] #flatPalette [flood-color="#101d2b"]{flood-color:var(--pane)}
+[data-theme=light] #flatPalette [flood-color="#e6f1ff"]{flood-color:#263d58}
+[data-theme=light] #diagramLabels :is(circle,rect[fill="var(--pane)"]) ~ text{fill:#14243b}
+[data-theme=light] #mist{fill:#92a8bf}

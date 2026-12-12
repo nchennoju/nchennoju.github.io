@@ -166,7 +166,7 @@
 
   /* ---------- TYPED HERO ---------- */
   var TAGLINES = [
-    "Launch Engineer @ Stoke Space",
+    "Quadcopter & Fixed-Wing Pilot",
     "Instrumentation & Controls — 2,000+ channels",
     "Ex-Mach Industries Autonomous Systems Lead",
     "Ex-Blue Origin Launch Avionics",
@@ -550,22 +550,60 @@
 
     var root = document.documentElement;
 
-    // Flight events pinned to sections, in order, with a plausible T+ time (sec).
+    // Illustrative scroll keyframes in seconds, km and m/s. Speed falls during coast.
     // "at" is resolved to a scroll position on each layout pass.
     var EVENTS = [
-      { id: "home",       label: "Liftoff",              t: 0 },
-      { id: "about",      label: "Max Q",                t: 72 },   // T+01:12
-      { id: "experience", label: "MECO",                 t: 156 },  // T+02:36
-      { id: "rocket",     label: "Stage Sep",            t: 162 },  // T+02:42
-      { id: "projects",   label: "Stage 2 Ignition",     t: 168 },  // T+02:48
-      { id: "contact",    label: "SECO / Payload Insertion", t: 522 } // T+08:42
+      { id: "home",       phase: "liftoff", label: "Liftoff",              t: 0, alt: 0, speed: 0 },
+      { id: "about",      phase: "maxq", label: "Max Q",                t: 72, alt: 13, speed: 420 },   // T+01:12
+      { id: "experience", phase: "meco", label: "MECO",                 t: 156, alt: 70, speed: 2300 },  // T+02:36
+      { id: "rocket",     phase: "sep", label: "Stage Sep",            t: 162, alt: 77, speed: 2270 },  // T+02:42
+      { id: "projects",   phase: "second", label: "Stage 2 Ignition",     t: 168, alt: 84, speed: 2240 },  // T+02:48
+      { id: "contact",    phase: "orbit", label: "Payload Deploy", t: 522, alt: 210, speed: 7800 } // T+08:42
     ];
 
+    // The three illustrative flights share section markers but use different clocks and units.
+    function profile(rows) {
+      return rows.map(function(row,i) {
+        return {id:["home","about","experience","rocket","data","projects","contact"][i],
+          phase:row[0],label:row[1],t:row[2],alt:row[3],speed:row[4]};
+      });
+    }
+    var profiles = {
+      rocket: EVENTS,
+      wing: profile([
+        ["preflight","Preflight",0,0,0],["taxi","Taxi",45,0,3],
+        ["takeoff","Takeoff",80,0,13],["climb","Climb",96,30,18],
+        ["cruise","Cruise",145,105,24],["approach","Approach",310,65,17],
+        ["landed","Landed",360,0,0]
+      ]),
+      quad: profile([
+        ["preflight","Preflight",0,0,100],["arm","Armed",18,0,99],
+        ["lift","Takeoff",25,0,97],["hover","Hover",60,15,90],
+        ["survey","Survey",240,45,68],["return","Return home",720,30,24],
+        ["empty","Battery empty",960,0,0]
+      ])
+    };
+    var mode="rocket";
+    document.addEventListener("vehiclechange",function(){
+      mode=root.dataset.vehicle;
+      EVENTS=profiles[mode];
+      lastIdx=-1;
+      lastLabel=null;
+      measure();
+      update();
+    });
     var clockEl = hud ? hud.querySelector(".lh-clock") : null;
     var eventEl = hud ? hud.querySelector(".lh-event") : null;
     var altEl   = hud ? hud.querySelector(".lh-alt") : null;
     var velEl   = hud ? hud.querySelector(".lh-vel") : null;
     var lastLabel = null, lastIdx = -1;
+    var backTop = document.querySelector(".back-top");
+    function setPhase(event, forward) {
+      rk.dataset.phase = event.phase;
+      rk.classList.toggle("rk-enter", forward);
+      rk.title = event.label + " · Click to roll";
+      rk.setAttribute("aria-label", rk.title);
+    }
 
     function fmt(sec) {
       sec = Math.max(0, Math.round(sec));
@@ -588,7 +626,7 @@
     }
     function stageFX() {
       if (hud) { hud.classList.remove("flash"); void hud.offsetWidth; hud.classList.add("flash"); }
-      puff();
+      if (rk.dataset.phase === "second" || rk.dataset.phase === "maxq") puff();
     }
     // expose so the boost handler can reuse the puff
     rk._puff = puff;
@@ -631,32 +669,43 @@
       // find current event (last one whose position we've passed)
       var idx = 0;
       for (var i = 0; i < EVENTS.length; i++) {
-        if (progress + 1e-4 >= EVENTS[i].p) idx = i;
+        if (y + 1 >= EVENTS[i].y) idx = i;
       }
       // interpolate the T+ clock between this event and the next
       var cur = EVENTS[idx], nxt = EVENTS[idx + 1];
-      var tsec = cur.t;
+      var tsec = cur.t, altitude = cur.alt, speed = cur.speed;
       if (nxt && nxt.p > cur.p) {
         var frac = (progress - cur.p) / (nxt.p - cur.p);
         if (frac < 0) frac = 0; else if (frac > 1) frac = 1;
         tsec = cur.t + (nxt.t - cur.t) * frac;
+        altitude += (nxt.alt - cur.alt) * frac;
+        speed += (nxt.speed - cur.speed) * frac;
       }
       if (clockEl) clockEl.textContent = fmt(tsec);
-      if (eventEl && cur.label !== lastLabel) { eventEl.textContent = cur.label; lastLabel = cur.label; }
+      var label = mode==="quad" && innerWidth<=420 && cur.phase==="empty" ? "Landed" : cur.label;
+      if (eventEl && label !== lastLabel) {
+        eventEl.textContent = label;
+        lastLabel = label;
+      }
 
-      // telemetry readout: fake altitude (km) & velocity (m/s) that climb with progress
-      if (altEl) altEl.innerHTML = Math.round(progress * 210) + " km";
-      if (velEl) velEl.innerHTML = (Math.round(progress * 7800 / 10) * 10).toLocaleString() + " m/s";
+      if (altEl) altEl.textContent = Math.round(altitude) + (mode==="rocket" ? "\u00a0km" : "\u00a0m");
+      if (velEl) velEl.textContent = mode==="quad" ? (idx===EVENTS.length-1 ? 0 : Math.ceil(speed))+"%" :
+        Math.round(speed).toLocaleString()+"\u00a0m/s";
+      if (hud) hud.classList.toggle("low-charge",mode==="quad" && speed<=20);
 
-      // fire stage FX (puff + chip flash) when we cross into a NEW event (mid-flight only)
       if (idx !== lastIdx) {
-        if (lastIdx !== -1 && idx > lastIdx && idx > 0 && idx < EVENTS.length) stageFX();
+        var forward = lastIdx !== -1 && idx > lastIdx;
+        setPhase(cur, forward);
+        if (forward) stageFX();
         lastIdx = idx;
       }
+      var center = progress * window.innerWidth;
+      if (hud) hud.classList.toggle("rk-clear", center < hud.getBoundingClientRect().right + 46);
+      if (backTop) backTop.classList.toggle("rk-clear", center > window.innerWidth - 120);
 
       // mark ticks passed
       EVENTS.forEach(function (e) {
-        if (e.tick) e.tick.classList.toggle("passed", progress + 1e-4 >= e.p);
+        if (e.tick) e.tick.classList.toggle("passed", y + 1 >= e.y);
       });
 
       drawTrajectory(progress);
@@ -716,9 +765,17 @@
       requestAnimationFrame(function () { update(); ticking = false; });
     }
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", function () { measure(); update(); });
-    // re-measure once big media (hero video, images) settle the layout
-    window.addEventListener("load", function () { measure(); update(); });
+    function refreshTimeline() {
+      measure();
+      update();
+    }
+    window.addEventListener("resize", refreshTimeline);
+    window.addEventListener("load", refreshTimeline);
+    if (window.ResizeObserver) {
+      var layoutObserver = new ResizeObserver(refreshTimeline);
+      layoutObserver.observe(document.body);
+    }
+    if (document.fonts) document.fonts.ready.then(refreshTimeline);
 
     // click the scroll rocket → quick barrel-roll + boost puffs
     var boosting = false;
@@ -726,7 +783,7 @@
       if (boosting) return;
       boosting = true;
       rk.classList.remove("boost"); void rk.offsetWidth; rk.classList.add("boost");
-      var n = 0, iv = setInterval(function () { rk._puff(); if (++n >= 5) clearInterval(iv); }, 70);
+      if (["liftoff","maxq","second"].indexOf(rk.dataset.phase) !== -1) rk._puff();
       setTimeout(function () { rk.classList.remove("boost"); boosting = false; }, 750);
     });
 
@@ -756,6 +813,7 @@
     vids.forEach(function (v) { io.observe(v); });
   })();
 
+  var secrets = {};
   /* ---------- LAUNCH SEQUENCE (easter egg) ---------- */
   // Triple-click the brand, or type "liftoff", to run a T-10 countdown that ends
   // with the rocket climbing across the screen amid confetti and a screen shake.
@@ -847,6 +905,7 @@
       step();
     }
 
+    secrets.liftoff = run;
     // trigger 1: triple-click the brand
     var brand = document.querySelector(".brand");
     if (brand) {
@@ -912,6 +971,14 @@
   (function konamiScrub() {
     var flash = document.getElementById("scrub-flash");
     if (!flash) return;
+    secrets.scrub = function () {
+        flash.classList.add("show");
+        if (!reduceMotion) document.body.classList.add("scrubbed");
+        setTimeout(function () {
+          flash.classList.remove("show");
+          document.body.classList.remove("scrubbed");
+        }, 1900);
+    };
     var SEQ = ["ArrowUp","ArrowUp","ArrowDown","ArrowDown","ArrowLeft","ArrowRight","ArrowLeft","ArrowRight","b","a"];
     var pos = 0;
     document.addEventListener("keydown", function (e) {
@@ -919,12 +986,7 @@
       pos = (k === SEQ[pos]) ? pos + 1 : (k === SEQ[0] ? 1 : 0);
       if (pos === SEQ.length) {
         pos = 0;
-        flash.classList.add("show");
-        if (!reduceMotion) document.body.classList.add("scrubbed");
-        setTimeout(function () {
-          flash.classList.remove("show");
-          document.body.classList.remove("scrubbed");
-        }, 1900);
+        secrets.scrub();
       }
     });
   })();
@@ -932,9 +994,15 @@
   /* ---------- KEYWORD JUMPS (easter egg) ---------- */
   // Type an event name to jump/pulse the matching section + HUD.
   (function keywordJumps() {
-    var MAP = {
+    var MAP = secrets.events = {
       apogee: "rocket", meco: "experience", seco: "contact",
       maxq: "about", stagesep: "rocket"
+    };
+    secrets.jump = function (word) {
+          var sec = document.getElementById(MAP[word]);
+          if (sec) sec.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
+          var hud = document.getElementById("launch-hud");
+          if (hud) { hud.classList.remove("flash"); void hud.offsetWidth; hud.classList.add("flash"); }
     };
     var buf = "";
     document.addEventListener("keydown", function (e) {
@@ -942,10 +1010,7 @@
       buf = (buf + e.key.toLowerCase()).replace(/[^a-z]/g, "").slice(-9);
       for (var word in MAP) {
         if (buf.indexOf(word) !== -1) {
-          var sec = document.getElementById(MAP[word]);
-          if (sec) sec.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
-          var hud = document.getElementById("launch-hud");
-          if (hud) { hud.classList.remove("flash"); void hud.offsetWidth; hud.classList.add("flash"); }
+          secrets.jump(word);
           buf = "";
           break;
         }
@@ -955,28 +1020,33 @@
 
   /* ---------- THE MARTIAN + STRUTS (easter eggs) ---------- */
   (function quoteEggs() {
+    secrets.struts = function () { eggToast('<span class="et-mono">Disclaimer:</span> No struts were harmed in the making of this animation. (The real ones… less lucky.)'); };
+    secrets.martian = function () { eggToast('<span class="et-mono">🥔 Mark Watney:</span> “I’m going to have to science the sh__ out of this.”'); };
     var buf = "";
     document.addEventListener("keydown", function (e) {
       if (!e.key || e.key.length !== 1) return;
       buf = (buf + e.key.toLowerCase()).replace(/[^a-z]/g, "").slice(-12);
       if (buf.indexOf("martian") !== -1) {
         buf = "";
-        eggToast('<span class="et-mono">🥔 Mark Watney:</span> “I’m going to have to science the sh__ out of this.”');
+        secrets.martian();
       } else if (buf.indexOf("struts") !== -1) {
         buf = "";
-        eggToast('<span class="et-mono">Disclaimer:</span> No struts were harmed in the making of this animation. (The real ones… less lucky.)');
+        secrets.struts();
       }
     });
   })();
 
-  /* ---------- IDLE ORBIT SATELLITE (easter egg) ---------- */
-  (function idleOrbit() {
-    var sat = document.getElementById("satellite");
+  /* ---------- IDLE FLYBY (easter egg) ---------- */
+  (function idleFlyby() {
+    var sat = document.getElementById("flyby");
     if (!sat || reduceMotion) return;
     var timer = null, flying = false;
     function arm() {
       clearTimeout(timer);
-      timer = setTimeout(function () {
+      timer = setTimeout(fly, 30000);
+    }
+    secrets.flyby = fly;
+    function fly() {
         if (flying) return;
         flying = true;
         sat.classList.remove("go"); void sat.offsetWidth; sat.classList.add("go");
@@ -985,7 +1055,6 @@
           sat.removeEventListener("animationend", once);
           arm();
         });
-      }, 30000);
     }
     ["mousemove","scroll","keydown","touchstart","click"].forEach(function (ev) {
       window.addEventListener(ev, arm, { passive: true });
@@ -993,36 +1062,165 @@
     arm();
   })();
 
-  /* ---------- EASTER-EGG CHEATSHEET ---------- */
-  (function eggSheet() {
-    var btn = document.getElementById("eggToggle");
-    var sheet = document.getElementById("egg-sheet");
-    if (!btn || !sheet) return;
-    function open() {
-      sheet.hidden = false;
-      requestAnimationFrame(function () { sheet.classList.add("in"); });
-      btn.classList.add("open"); btn.setAttribute("aria-expanded", "true");
+  /* The sky follows the page even when the scroll rocket is disabled. */
+  (function atmosphere() {
+    const sky = document.getElementById("sky");
+    const stars = sky.querySelector("canvas");
+    const ctx = stars.getContext("2d");
+    if (ctx) {
+      for (let i=0;i<470;i++) {
+        ctx.fillStyle = "rgba(213,233,255,"+(0.22+Math.random()*.63)+")";
+        ctx.beginPath();
+        ctx.arc(Math.random()*stars.width,Math.random()*stars.height,.45+Math.random()**4*1.45,0,Math.PI*2);
+        ctx.fill();
+      }
     }
-    function close() {
-      sheet.hidden = true; sheet.classList.remove("in");
-      btn.classList.remove("open"); btn.setAttribute("aria-expanded", "false");
+    let pending = false;
+    const clamp = n => Math.min(1,Math.max(0,n));
+    function paint() {
+      pending = false;
+      const p = clamp(scrollY/Math.max(1,root.scrollHeight-innerHeight));
+      sky.style.setProperty("--day",1-clamp((p-.06)/.32));
+      sky.style.setProperty("--dusk",clamp((p-.05)/.25)*(1-clamp((p-.3)/.34)));
+      stars.style.opacity = clamp((p-.21)/.47);
+      sky.style.setProperty("--horizon", (102+23*p)+"%");
     }
-    btn.addEventListener("click", function (e) {
-      e.stopPropagation();
-      if (sheet.hidden) open(); else close();
-    });
-    // click outside / Escape closes it
-    document.addEventListener("click", function (e) {
-      if (!sheet.hidden && !sheet.contains(e.target) && e.target !== btn) close();
-    });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+    function schedule() {
+      if (!pending) { pending=true; requestAnimationFrame(paint); }
+    }
+    window.addEventListener("scroll",schedule,{passive:true});
+    window.addEventListener("resize",schedule);
+    if (window.ResizeObserver) new ResizeObserver(schedule).observe(document.body);
+    paint();
   })();
-
+  /* ---------- Flight terminal ---------- */
+  (function terminal() {
+    const dialog = document.getElementById("terminal");
+    const input = dialog.querySelector("input");
+    const output = dialog.querySelector("[role=log]");
+    const history = [];
+    let cursor = 0, draft = "";
+    const commands = new Map();
+    function add(name, description, action) {
+      commands.set(name, {description, action});
+    }
+    function print(text, style) {
+      const line = document.createElement("div");
+      line.textContent = text;
+      if (style) line.className = style;
+      output.append(line);
+      if (output.children.length > 150) output.firstElementChild.remove();
+      output.scrollTop = output.scrollHeight;
+      return line;
+    }
+    function close() { dialog.close(); }
+    function jump(id) {
+      close();
+      document.getElementById(id).scrollIntoView({behavior:reduceMotion ? "auto" : "smooth"});
+    }
+    function showHelp() {
+      const list = print("", "command-list");
+      commands.forEach(({description}, name) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = name;
+        button.onclick = () => execute(name);
+        const detail = document.createElement("span");
+        detail.textContent = description;
+        list.append(button, detail);
+      });
+      output.scrollTop = output.children.length === 2 ? 0 : Math.max(0, list.offsetTop - 8);
+    }
+    add("help", "Show all commands · tap to run", showHelp);
+    add("liftoff", "Start countdown with sound · Esc to abort", () => { close(); secrets.liftoff(); });
+    add("scrub", "Run the Konami launch scrub", () => { close(); secrets.scrub(); });
+    add("roll", "Roll the selected vehicle", () => {
+      if (reduceMotion) return print("Roll disabled by reduced motion.");
+      close(); document.getElementById("flying-rocket").click();
+    });
+    add("flyby", "Send a plane across the sky", () => {
+      if (!secrets.flyby) return print("Flyby disabled by reduced motion.");
+      close(); secrets.flyby();
+    });
+    for (const word of ["martian","struts"]) {
+      add(word, word === "martian" ? "A quote from Mars" : "Engineering disclaimer", () => {
+        close(); secrets[word]();
+      });
+    }
+    add("note", "Read the developer console greeting", () => print(secrets.greeting));
+    for (const [name,id] of Object.entries(secrets.events)) {
+      add(name, "Jump to " + document.querySelector("#"+id+" h2").textContent, () => { close(); secrets.jump(name); });
+    }
+    for (const [name,index] of [["rocket",0],["wing",1],["quad",2]]) {
+      add(name, "Show the " + ["rocket","flying wing","quadcopter"][index] + " in 3D", () => {
+        const button = document.querySelectorAll(".vehicle-options button")[index];
+        if (!button) return print("3D view unavailable.");
+        button.click(); jump("home");
+      });
+    }
+    for (const [name,plot,label] of [["ptr","alt","PTR Launch 1"],["vtf","thrust","VTF 2"],["skills","skills","skill radar"]]) {
+      add(name, "Show " + label, () => {
+        document.querySelector('[data-plot="'+plot+'"]').click(); jump("data");
+      });
+    }
+    add("status", "Read the scroll flight timeline", () => {
+      if (reduceMotion) return print("Timeline disabled by reduced motion.");
+      print(Array.from(document.querySelectorAll("#launch-hud .lh-clock,#launch-hud .lh-event,#launch-hud .lh-alt,#launch-hud .lh-vel"), el => el.textContent).join("  ·  "));
+    });
+    add("theme", "Switch light and dark modes", () => { toggle.click(); print("Theme "+root.dataset.theme); });
+    add("clear", "Clear the display", () => output.replaceChildren());
+    add("exit", "Close the terminal", close);
+    function execute(text) {
+      const name = text.trim().toLowerCase();
+      if (!name) return;
+      input.value = draft = "";
+      if (history[history.length-1] !== name) history.push(name);
+      if (history.length > 50) history.shift();
+      cursor = history.length;
+      print("nc ~ $ " + name, "command-line");
+      const entry = commands.get(name);
+      if (entry) entry.action();
+      else print("Unknown command. Type help to see the list.");
+      if (dialog.open) input.focus({preventScroll:true});
+    }
+    function open() {
+      if (dialog.open || document.querySelector("#countdown.show")) return;
+      dialog.showModal();
+      input.focus();
+      if (!output.children.length) {
+        print("Welcome aboard. Type help or choose a command.");
+        showHelp();
+      }
+    }
+    dialog.querySelector("button").onclick = close;
+    dialog.addEventListener("click", e => { if (e.target === dialog) close(); });
+    dialog.querySelector("form").onsubmit = e => { e.preventDefault(); execute(input.value); };
+    dialog.addEventListener("keydown", e => {
+      e.stopPropagation();
+      if (e.target !== input) return;
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        if (cursor === history.length) draft = input.value;
+        cursor = Math.max(0, Math.min(history.length,cursor + (e.key === "ArrowUp" ? -1 : 1)));
+        input.value = history[cursor] || draft;
+      } else if (e.key === "Tab" && !e.shiftKey && input.value) {
+        const matches = [...commands.keys()].filter(k => k.startsWith(input.value.toLowerCase()));
+        if (matches.length === 1 && input.value !== matches[0]) {
+          e.preventDefault(); input.value = matches[0];
+        }
+      }
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.target.isContentEditable ||
+          e.target.closest?.("input,textarea,select")) return;
+      e.preventDefault(); open();
+    });
+  })();
   /* ---------- CONSOLE GREETING (easter egg) ---------- */
   (function consoleGreeting() {
     try {
       var big = "font-size:13px;font-family:monospace;color:#47abec;";
-      console.log("%c" +
+      secrets.greeting =
         "        /\\\n" +
         "       /  \\\n" +
         "      |    |\n" +
@@ -1031,10 +1229,9 @@
         "     /|    |\\\n" +
         "    /_|____|_\\\n" +
         "       /\\\n" +
-        "      /  \\\n", big);
-      console.log("%cLooks like you know your way around a console. 🚀", "font-size:14px;font-weight:bold;color:#7c5cff;");
+        "      /  \\\n" + "Looks like you know your way around a console. 🚀\nLet's talk: nchennoju@gmail.com";
+      console.log("%c" + secrets.greeting, big);
       console.log("%cHidden around here: triple-click the logo (or type \"liftoff\") to launch · Konami code to scrub · type \"apogee\", \"meco\", \"martian\", or \"struts\" · click the little rocket · leave it idle a while.", "font-size:12px;color:#9aa6bd;");
-      console.log("%cLet's talk: nchennoju@gmail.com", "font-size:12px;color:#47abec;");
     } catch (e) {}
   })();
 

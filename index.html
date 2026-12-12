@@ -124,42 +124,60 @@
     display:grid;place-items:center;transition:transform .3s,background .3s,border-color .3s;
   }
   .theme-toggle:hover{transform:rotate(15deg) scale(1.06);border-color:var(--accent)}
-  .egg-btn{color:var(--accent)}
-  .egg-btn:hover{transform:translateY(-2px) scale(1.06)}
-  .egg-btn.open{background:var(--accent);color:#fff;border-color:transparent}
   .nav-tools{display:flex;align-items:center;gap:.7rem}
   .burger{display:none;background:none;border:0;color:var(--text);font-size:1.5rem;cursor:pointer;width:42px;height:42px}
 
-  /* ---- easter-egg cheatsheet popover ---- */
-  #egg-sheet{
-    position:absolute;top:calc(100% + 8px);right:max(4vw,16px);z-index:1200;
-    width:min(340px,92vw);background:var(--surface);border:1px solid var(--border);
-    border-radius:16px;box-shadow:var(--shadow);padding:1rem 1.1rem;
-    transform-origin:top right;
-    /* never taller than the viewport below the nav (short / landscape phones) */
-    max-height:calc(100svh - 90px);overflow-y:auto;-webkit-overflow-scrolling:touch;
+  /* Scrolling sky */
+  body{isolation:isolate}
+  #sky{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:linear-gradient(#030615,#101934)}
+  #sky::before,#sky::after,#sky canvas{content:"";position:absolute;inset:0;width:100%;height:100%}
+  #sky::before{background:linear-gradient(#0c284b,#173d60 76%,#32638b);opacity:var(--day)}
+  #sky::after{background:linear-gradient(#121d40,#382e56 73%,#844c50);opacity:var(--dusk)}
+  #sky canvas{object-fit:cover}
+  #sky i{position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse 85% 16% at 50% var(--horizon),#050916 74%,#5cb2f5 75%,#3580cf55 78%,transparent)}
+  [data-theme=light] #sky{opacity:.23}
+  [data-theme=light] #sky canvas{filter:invert(1)}
+  #experience,#data{background:color-mix(in srgb,var(--bg-2) 56%,transparent)}
+  .hero-bg::after{opacity:.88}
+  /* Flight terminal */
+  #terminal{margin:auto;width:min(620px,94vw);max-height:90dvh;color:#d9e7f7;background:#0a101c;border:1px solid #334965;border-radius:16px;box-shadow:0 20px 90px #0009;font:14px/1.55 ui-monospace,Consolas,monospace;padding:0}
+  #terminal::backdrop{background:#03091499;backdrop-filter:blur(6px)}
+  body:has(#terminal[open]){overflow:hidden}
+  #terminal header,#terminal form{display:flex;align-items:center;gap:12px;padding:12px 18px;background:#111c2e}
+  #terminal header{letter-spacing:.1em;text-transform:uppercase;font-size:12px;color:#8ad1ff}
+  #terminal button{border:0;color:#81dbff;background:none;cursor:pointer;font:inherit}
+  #terminal button:hover,#terminal button:focus-visible{background:#203450;color:white}
+  #terminal header button{margin-left:auto;font-size:22px;width:34px}
+  #terminal [role=log]{position:relative;overflow:auto;overscroll-behavior:contain;height:min(49dvh,420px);padding:14px 18px;white-space:pre-wrap;overflow-wrap:anywhere}
+  #terminal .command-list{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 12px;margin:8px 0}
+  #terminal .command-list button{text-align:left;padding:6px;border-radius:6px}
+  #terminal .command-list span{color:#b4c5da;font-size:13px}
+  #terminal form,.command-line{color:#62ebbd}
+  #terminal input{flex:1;min-width:0;border:none;background:transparent;color:white;font:16px monospace;outline:none}
+  #terminal form:focus-within{box-shadow:inset 0 -2px #62ebbd}
+  .wing-marker,.quad-marker{display:none;transform-origin:48px 28px;transition:transform .45s}
+  [data-vehicle="wing"] .wing-marker,[data-vehicle="quad"] .quad-marker{display:inline}
+  [data-vehicle="wing"] .rk-ship,[data-vehicle="quad"] .rk-ship{display:none}
+  [data-phase="takeoff"] .wing-marker,[data-phase="climb"] .wing-marker{transform:rotate(-19deg) scaleY(.75)}
+  [data-phase="approach"] .wing-marker{transform:rotate(11deg) scaleY(.8)}
+  [data-phase="taxi"] .wing-marker,[data-phase="landed"] .wing-marker{transform:scaleY(.55)}
+  .quad-prop,.wing-prop{transform-box:fill-box;transform-origin:center}
+  [data-phase]:not([data-phase="preflight"]):not([data-phase="empty"]) .quad-prop{animation:rotor .12s linear infinite alternate}
+  [data-phase]:not([data-phase="preflight"]):not([data-phase="landed"]) .wing-prop{animation:prop .11s linear infinite alternate}
+  @keyframes rotor{to{transform:scaleX(.22);opacity:.48}}
+  @keyframes prop{to{transform:scaleY(.17)}}
+  [data-phase="hover"] .quad-marker,[data-phase="lift"] .quad-marker{animation:bob 1.7s ease-in-out infinite alternate}
+  @keyframes bob{to{transform:translateY(-7px)}}
+  [data-phase="survey"] .quad-marker{transform:rotate(12deg)}
+  [data-phase="return"] .quad-marker{transform:rotate(-9deg)}
+  [data-phase="empty"] .quad-marker{transform:translateY(8px)}
+  [data-vehicle="quad"] .lh-vel{color:#4bd9a5}
+  [data-vehicle="quad"] .low-charge .lh-vel{color:#ff9864}
+  @media(max-width:700px){
+    [data-vehicle="quad"] #launch-hud .lh-tele{display:inline}
+    [data-vehicle="quad"] .lh-alt{display:none}
+    [data-vehicle="quad"] #launch-hud{max-width:calc(100vw - 95px);gap:.28rem;font-size:.68rem}
   }
-  #egg-sheet[hidden]{display:none}
-  #egg-sheet.in{animation:eggPop .28s cubic-bezier(.2,.9,.3,1.1)}
-  @keyframes eggPop{from{opacity:0;transform:scale(.92) translateY(-6px)}to{opacity:1;transform:none}}
-  #egg-sheet .es-head{display:flex;align-items:center;gap:.5rem;font-family:'Space Grotesk',sans-serif;
-    font-weight:700;font-size:1rem;color:var(--text);margin-bottom:.7rem}
-  #egg-sheet .es-head i{color:var(--accent)}
-  #egg-sheet .es-hint{margin-left:auto;font-family:'Inter',sans-serif;font-weight:500;font-size:.66rem;
-    letter-spacing:.14em;text-transform:uppercase;color:var(--accent);
-    background:var(--surface-2);border:1px solid var(--border);padding:.2rem .55rem;border-radius:100px}
-  #egg-sheet .es-list{list-style:none;display:flex;flex-direction:column;gap:.6rem}
-  #egg-sheet .es-list li{display:flex;flex-wrap:wrap;align-items:baseline;gap:.4rem;
-    font-size:.84rem;color:var(--text-dim);line-height:1.35;
-    padding-bottom:.55rem;border-bottom:1px solid var(--border)}
-  #egg-sheet .es-list li:last-child{border-bottom:0;padding-bottom:0}
-  #egg-sheet .es-do{color:var(--text);font-weight:500}
-  #egg-sheet .es-do b{color:var(--accent)}
-  #egg-sheet .es-fx{color:var(--text-faint);flex-basis:100%;font-size:.8rem}
-  #egg-sheet kbd{font-family:ui-monospace,'Space Grotesk',monospace;font-size:.74rem;
-    background:var(--surface-2);border:1px solid var(--border);border-bottom-width:2px;
-    border-radius:6px;padding:.08rem .4rem;color:var(--text);white-space:nowrap}
-
   @media(max-width:860px){
     .nav-links{
       position:fixed;inset:0 0 0 auto;width:min(78vw,320px);flex-direction:column;justify-content:center;
@@ -365,7 +383,7 @@
   .plot-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
   .plot-panel{display:none}
   .plot-panel.active{display:block}
-  .plot-panel iframe{display:block;border:0;width:100%;height:clamp(540px,66vh,700px);background:#07101b}
+  .plot-panel iframe{display:block;border:0;width:100%;height:clamp(540px,66vh,700px);background:var(--bg-2)}
   .plot-box{width:100%;height:440px}
   .replay-note{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;justify-content:space-between;color:var(--text-dim);font-size:.85rem;padding:.85rem 1.2rem}
   .replay-note div{display:flex;gap:1.25rem}
@@ -404,7 +422,7 @@
     opacity:.32;filter:drop-shadow(0 0 6px var(--accent-glow))}
   @media (prefers-reduced-motion: reduce){ #trajectory{display:none} }
 
-  /* ============================ SCRUB / TOAST / SATELLITE (easter eggs) ============================ */
+  /* ============================ SCRUB / TOAST / FLYBY (easter eggs) ============================ */
   body.scrubbed{animation:scrubShake .4s ease 3}
   @keyframes scrubShake{0%,100%{transform:translate(0,0)}25%{transform:translate(-4px,0)}75%{transform:translate(4px,0)}}
   #scrub-flash{position:fixed;inset:0;z-index:2200;display:none;place-items:center;text-align:center;
@@ -422,16 +440,16 @@
     color:var(--text);font-size:.95rem;text-align:center;transition:opacity .4s,transform .4s}
   #egg-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   #egg-toast .et-mono{font-family:'Space Grotesk',sans-serif;color:var(--accent);font-weight:600}
-  /* idle satellite drifting across the top */
-  #satellite{position:fixed;top:14vh;left:-60px;z-index:1200;font-size:1.6rem;pointer-events:none;opacity:0;
+  /* idle flyby drifting across the top */
+  #flyby{position:fixed;top:14vh;left:-60px;z-index:1200;font-size:1.6rem;pointer-events:none;opacity:0;
     filter:drop-shadow(0 3px 10px rgba(0,0,0,.4))}
-  #satellite.go{animation:satDrift 14s linear forwards}
-  @keyframes satDrift{
+  #flyby.go{animation:planeDrift 14s linear forwards}
+  @keyframes planeDrift{
     0%{opacity:0;transform:translateX(0) rotate(0)}
     8%{opacity:.9}92%{opacity:.9}
-    100%{opacity:0;transform:translateX(calc(100vw + 120px)) rotate(50deg)}
+    100%{opacity:0;transform:translateX(calc(100vw + 120px)) rotate(38deg)}
   }
-  @media (prefers-reduced-motion: reduce){ #satellite{display:none} }
+  @media (prefers-reduced-motion: reduce){ #flyby{display:none} }
 
   /* ============================ COUNTDOWN EASTER EGG ============================ */
   /* Triple-click the brand (or type "liftoff") to run a T-10 launch sequence:
@@ -483,23 +501,49 @@
   }
 
   /* ============================ SCROLL ROCKET ============================ */
-  /* The 🚀 tracks scroll progress: pinned near the bottom, its horizontal
-     position = how far down the page you've scrolled (0% → left, 100% → right).
-     Position is driven from JS via the --rk-progress custom property. */
+  /* Keep the flight marker centered on the progress line, including safe areas. */
   #flying-rocket{
-    position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:0;z-index:1500;
-    font-size:2rem;line-height:1;will-change:transform;cursor:pointer;pointer-events:auto;
-    filter:drop-shadow(0 4px 14px var(--accent-glow));
-    /* travel from just off the left edge to just off the right edge,
-       clamped inside the horizontal safe-area on notched phones */
-    transform:translateX(calc(-10px + var(--rk-progress,0) *
-      (100vw - 2.2rem - env(safe-area-inset-left) - env(safe-area-inset-right))));
+    position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));left:0;z-index:1500;
+    width:82px;height:48px;padding:0;border:0;border-radius:12px;background:none;cursor:pointer;
+    transform:translateX(clamp(calc(2px + env(safe-area-inset-left)),calc(var(--rk-progress,0) * 100vw - 41px),calc(100vw - 86px - env(safe-area-inset-right))));
+    filter:drop-shadow(0 2px 5px rgba(18,49,83,.48));touch-action:manipulation;
   }
-  #flying-rocket .rk-glyph{display:inline-block;transition:transform .2s}
-  #flying-rocket:hover .rk-glyph{transform:scale(1.15)}
-  /* click-to-boost: quick barrel roll + pop before it re-docks (JS drives the launch across) */
+  #flying-rocket:focus-visible{outline:2px solid var(--accent)}
+  .rk-glyph,.rk-glyph svg{display:block;width:100%;height:100%;overflow:visible}
+  .rk-glyph{transition:transform .2s}
+  #flying-rocket:hover .rk-glyph{transform:scale(1.1)}
+  .rk-ship,.rk-booster,.rk-upper,.rk-fire,.rk-air{transform-box:fill-box;transform-origin:center}
+  .rk-ship{transform-origin:48px 28px;transform-box:view-box;transform:rotate(-16deg);transition:transform .55s ease}
+  .rk-fire{transform-origin:right center;animation:rkBurn .19s ease-in-out infinite alternate}
+  .rk-air,.rk-second{display:none}
+  [data-phase="maxq"] .rk-ship{transform:rotate(-7deg);animation:rkBuffet .16s linear infinite alternate}
+  [data-phase="maxq"] .rk-air{display:inline;animation:rkRush .55s ease-out infinite}
+  [data-phase="meco"] .rk-ship{transform:rotate(-4deg)}
+  [data-phase="meco"] .rk-fire,[data-phase="sep"] .rk-fire{display:none}
+  [data-phase="sep"] .rk-booster,[data-phase="second"] .rk-booster,[data-phase="orbit"] .rk-booster{display:none}
+  [data-phase="sep"].rk-enter .rk-booster{display:inline;animation:rkSeparate 1.45s ease-out both}
+  [data-phase="sep"] .rk-upper,[data-phase="second"] .rk-upper,[data-phase="orbit"] .rk-upper{transform:translateX(-19px) scale(1.2)}
+  [data-phase="sep"].rk-enter .rk-upper{animation:rkCenter 1.15s ease-in-out both}
+  [data-phase="sep"] .rk-ship{transform:rotate(0deg)}
+  [data-phase="orbit"] .rk-ship,.rk-sat{display:none}
+  .rk-sat,.rk-wings{transform-box:fill-box;transform-origin:center}
+  [data-phase="orbit"] .rk-sat{display:inline;animation:rkFloat 3.2s ease-in-out infinite}
+  [data-phase="orbit"].rk-enter .rk-wings{animation:rkUnfold 1.2s ease-out both}
+  [data-phase="orbit"] .rk-signal{animation:rkPing 1.8s ease-out infinite}
+  @keyframes rkUnfold{from{transform:scaleX(.2)}to{transform:scaleX(1)}}
+  @keyframes rkFloat{0%,100%{transform:translateY(-3px) rotate(-9deg)}50%{transform:translateY(1px) rotate(-3deg)}}
+  @keyframes rkPing{0%,100%{opacity:0}45%{opacity:1}}
+  [data-phase="second"] .rk-ship{transform:rotate(-10deg)}
+  [data-phase="second"] .rk-second{display:inline}
+  @keyframes rkBurn{from{transform:scale(.68,.82)}to{transform:scale(1.05,1.1)}}
+  @keyframes rkBuffet{from{translate:0 -1px}to{translate:0 1px}}
+  @keyframes rkRush{from{transform:translateX(7px);opacity:0}35%{opacity:1}to{transform:translateX(-9px);opacity:0}}
+  @keyframes rkSeparate{from{transform:none}60%{opacity:.9}to{transform:translate(-47px,12px) rotate(-40deg);opacity:0}}
+  @keyframes rkCenter{0%,30%{transform:none}to{transform:translateX(-19px) scale(1.2)}}
   #flying-rocket.boost .rk-glyph{animation:rkBarrel .7s ease-in-out}
-  @keyframes rkBarrel{0%{transform:scale(1)}40%{transform:scale(1.3) rotate(200deg)}100%{transform:scale(1) rotate(360deg)}}
+  @keyframes rkBarrel{0%{transform:scale(1)}40%{transform:scale(1.12) rotate(200deg)}100%{transform:scale(1) rotate(360deg)}}
+
+
   /* exhaust puff emitted at stage events and on boost */
   .rk-puff{position:fixed;z-index:1489;pointer-events:none;width:12px;height:12px;border-radius:50%;
     background:radial-gradient(circle,rgba(255,255,255,.9),var(--accent) 50%,transparent 72%);
@@ -554,6 +598,13 @@
   }
   @media (prefers-reduced-motion: reduce){ #launch-track,#launch-hud{display:none} }
 
+  /* Move only the controls that would overlap the marker. */
+  #launch-hud.rk-clear{bottom:calc(68px + env(safe-area-inset-bottom))}
+  .back-top.rk-clear{bottom:calc(70px + env(safe-area-inset-bottom))}
+  @media(max-width:520px){
+    #launch-hud{max-width:calc(100vw - 110px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+    #launch-hud .lh-event{letter-spacing:.02em}
+  }
   /* ============================ REVEAL ANIMATIONS ============================ */
   .reveal{opacity:0;transform:translateY(38px);transition:opacity .8s cubic-bezier(.2,.8,.2,1),transform .8s cubic-bezier(.2,.8,.2,1)}
   .reveal.in{opacity:1;transform:none}
@@ -565,10 +616,54 @@
   #preloader.done{opacity:0;pointer-events:none}
   .loader-ring{width:52px;height:52px;border:4px solid var(--surface-2);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
-  </style>
+    /* Interactive vehicle models */
+  :root{--vehicle-body:#747a83;--vehicle-metal:#a1a8b1;--vehicle-trim:#191c22;--vehicle-edge:#bcc6d2}
+  [data-theme="light"]{--vehicle-body:#fff;--vehicle-metal:#c2cbd5;--vehicle-trim:#414955;--vehicle-edge:#354152}
+  .vehicle-view{position:relative;width:100%;z-index:1;padding-bottom:1rem}
+  .vehicle-options{display:inline-flex;max-width:100%;padding:4px;gap:2px;border-radius:24px;background:var(--nav-bg);border:1px solid var(--border)}
+  .vehicle-options button{border:none;background:transparent;border-radius:20px;color:var(--text-dim);cursor:pointer;font:600 clamp(.72rem,1.1vw,.88rem) 'Space Grotesk',sans-serif;padding:.65rem clamp(.55rem,1.2vw,1.15rem);white-space:nowrap}
+  .vehicle-options button:hover{color:var(--text)}
+  .vehicle-options button[aria-pressed=true]{background:var(--accent);color:var(--bg)}
+  .vehicle-options button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+  .hero.has-model{grid-template-columns: minmax(0,610px) minmax(0,690px);justify-content:center;padding-inline:5vw}
+  .has-model .hero-content{text-align:left;width:100%}
+  .has-model .hero-cta{justify-content:flex-start}
+  .has-model h1{font-size:clamp(3.6rem,7vw,6.3rem)}
+  .has-model .typed-wrap{font-size:clamp(1rem,1.75vw,1.4rem);min-height:2.6em}
+  .spacecraft{display:block;position:relative;z-index:1;width:100%;height:auto;aspect-ratio:1.16;touch-action:pan-y;cursor:grab;border-radius:24px;background:radial-gradient(ellipse,#428cff1c,transparent 68%)}
+  .spacecraft:active{cursor:grabbing}
+  .spacecraft:focus-visible{outline:2px solid var(--accent)}
+  @media(max-width:850px) and (orientation:portrait), (max-width:680px){
+    .hero.has-model{grid-template-columns:100%;align-content:center;padding:5rem 4vw 7rem}
+    .has-model .hero-content{text-align:center}
+    .has-model .hero-cta{justify-content:center;gap:.65rem}
+    .has-model .btn{padding:.8rem 1rem}
+    .has-model .eyebrow{font-size:clamp(.58rem,2.7vw,.8rem);margin-bottom:1rem}
+    .has-model h1{font-size:clamp(2.55rem,10.8vw,4.4rem)}
+    .has-model .typed-wrap{margin-bottom:.6rem}
+    .vehicle-view{grid-row:1;padding-bottom:1.6rem}
+    .spacecraft{margin:auto;width:min(100%,43svh,470px);aspect-ratio:1.34}
+  }
+  @media(min-width:681px) and (max-width:850px) and (orientation:landscape){
+    .has-model .btn{padding:.65rem .85rem}
+    .has-model .eyebrow{font-size:.63rem}
+  }
+</style>
 </head>
 
 <body id="top">
+  <div id="sky" aria-hidden="true"><canvas width="1800" height="1080"></canvas><i></i></div>
+  <dialog id="terminal" aria-labelledby="term-title">
+    <div>
+      <header><strong id="term-title">NC &nbsp; / &nbsp; Flight terminal</strong><button type="button" aria-label="Close terminal">×</button></header>
+      <div role="log" aria-label="Command output" tabindex="0"></div>
+      <form autocomplete="off">
+        <label for="command">nc ~ $</label>
+        <input id="command" placeholder="help" spellcheck="false" autocapitalize="off" maxlength="80" autofocus>
+        <button type="submit">Run</button>
+      </form>
+    </div>
+  </dialog>
   <div id="preloader"><div class="loader-ring"></div></div>
 
   <!-- self-drawing flight-path arc spanning the full page (JS sets the path + scroll dash) -->
@@ -583,7 +678,78 @@
   </svg>
 
   <!-- rocket that tracks scroll progress across the screen (click it for a boost) -->
-  <div id="flying-rocket" title="Give it a boost 🚀"><span class="rk-glyph">🚀</span></div>
+  <button id="flying-rocket" type="button" title="Liftoff · Click to roll" aria-label="Liftoff · Click to roll" data-phase="liftoff">
+    <span class="rk-glyph">
+      <svg viewBox="0 0 96 56" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <g class="wing-marker" stroke="var(--vehicle-edge)" stroke-width="1.2">
+          <path fill="var(--vehicle-body)" d="M15 3L82 28 15 53 26 42 44 34 34 28 44 22 26 14Z"/>
+          <path fill="var(--vehicle-metal)" stroke="none" d="M15 3L44 22 26 14Z M15 53L44 34 26 42Z"/>
+          <path fill="#359ffa" stroke="none" d="M34 10L39 12 34 17 30 15Z M34 46L39 44 34 39 30 41Z"/>
+          <path d="M16 4L26 9M16 52L26 47" stroke="#50e2fa" stroke-width="3"/>
+          <path fill="#12273f" d="M49 28Q57 20 73 28Q57 36 49 28Z"/>
+          <path d="M57 26H64" stroke="#52cfff"/>
+          <path class="wing-prop" d="M30 20V36" stroke="var(--vehicle-metal)" stroke-width="3"/>
+        </g>
+        <g class="quad-marker" stroke="var(--vehicle-edge)" stroke-width="1.5">
+          <path d="M23 18L43 30H53L73 18M23 36L43 27H53L73 36" stroke="var(--vehicle-metal)" stroke-width="4"/>
+          <path d="M23 19V15M73 19V15M23 37V33M73 37V33" stroke="var(--vehicle-body)" stroke-width="8"/>
+          <path d="M20 18H26M70 18H76M20 36H26M70 36H76" stroke="#50e2fa" stroke-width="2"/>
+          <path class="quad-prop" d="M9 11H37M9 30H37" stroke="var(--vehicle-metal)" stroke-width="2.5"/>
+          <path class="quad-prop" d="M59 11H87M59 30H87" stroke="var(--vehicle-metal)" stroke-width="2.5"/>
+          <path fill="var(--vehicle-body)" d="M33 25Q35 14 48 14T63 25L58 35Q48 42 38 35Z"/>
+          <path d="M34 25Q48 21 62 25" stroke="#50e2fa" stroke-width="2.6"/>
+          <path d="M44 18H52" stroke="#12273f" stroke-width="2"/>
+          <circle cx="48" cy="35" r="7" fill="#12273f"/><circle cx="48" cy="35" r="4" fill="#175494" stroke="#50e2fa"/>
+          <circle cx="49" cy="34" r="1.4" fill="white" stroke="none"/>
+        </g>
+        <g class="rk-ship">
+          <g class="rk-air" stroke="#80eaff" stroke-width="2">
+            <path d="M16 8h24M5 16h16M9 41h18M25 48h12"/>
+            <path d="M48 10Q70 28 48 46" stroke-width="3" opacity=".7"/>
+          </g>
+          <g class="rk-booster">
+            <g class="rk-fire" fill="#ff8038">
+              <path d="M29 22L9 21l5 4L1 29l16 2-6 4 18-2Z"/>
+              <path fill="#ffeb89" d="M29 24L12 28l17 4Z"/>
+            </g>
+            <g stroke="var(--vehicle-edge)" stroke-width="1.1">
+              <path fill="var(--vehicle-trim)" d="M26 23L34 25V31L26 33Z"/>
+              <path fill="var(--vehicle-body)" d="M46 24L31 14 25 13 32 24V32L25 43 31 42 46 32Z"/>
+              <path fill="var(--vehicle-body)" d="M31 21H56V35H31Z"/>
+              <path fill="var(--vehicle-trim)" stroke="none" d="M32 30H56V34H32Z"/>
+              <path d="M33 22V34M26 14L31 15M26 42L31 41" stroke="#50e2fa" stroke-width="2"/>
+            </g>
+          </g>
+          <g class="rk-upper">
+            <g class="rk-fire rk-second" fill="#3a9fff">
+              <path d="M54 23L24 28l30 5Z"/><path d="M54 25L36 28l18 3Z" fill="#a8fff3"/>
+            </g>
+            <g stroke="var(--vehicle-edge)" stroke-width="1.1">
+              <path fill="var(--vehicle-metal)" d="M51 23H59V33H51Z"/>
+              <path fill="var(--vehicle-body)" d="M55 21H64Q81 18 92 28Q81 38 64 35H55Z"/>
+              <path fill="var(--vehicle-trim)" stroke="none" d="M56 30H86Q78 35 64 34H56Z"/>
+              <path d="M59 22V34M75 22V34" stroke="#12273f" stroke-width="4"/>
+              <path d="M56 22V34M72 21V35" stroke="#50e2fa" stroke-width="2"/>
+            </g>
+          </g>
+        </g>
+        <g class="rk-sat" stroke="#152946" stroke-width="1.5">
+          <g class="rk-wings">
+            <path stroke="#8ab3d6" stroke-width="4" d="M23 28h50"/>
+            <path fill="#2565c7" stroke="#82dfff" d="M8 18h25v20H8ZM63 18h25v20H63Z"/>
+            <path stroke="#85caff" stroke-width="1" d="M16 18v20m9-20v20m46-20v20m9-20v20M8 28h25m30 0h25"/>
+          </g>
+          <rect x="38" y="17" width="20" height="23" rx="4" fill="#ffcd64"/>
+          <path d="M44 17v23m8-23v23" stroke="#bc771f"/>
+          <path fill="#e7f6ff" d="M35 7q13 20 26 0Z"/><path d="M48 12V4" stroke="#bddefb"/>
+          <circle cx="48" cy="4" r="2.5" fill="#55ebcd" stroke="none"/>
+          <circle cx="48" cy="29" r="5" fill="#263d5d"/><circle cx="48" cy="29" r="2.6" fill="#55ebcd" stroke="none"/>
+          <path class="rk-signal" d="M41 44q7 5 14 0m-18 4q11 8 22 0" stroke="#52e5cf" stroke-width="2.5"/>
+        </g>
+      </svg>
+    </span>
+  </button>
+
 
   <!-- SpaceX-style launch timeline tied to scroll progress -->
   <div id="launch-track" aria-hidden="true"><div class="fill"></div></div>
@@ -616,8 +782,8 @@
   <!-- generic toast for keyword / quote easter eggs -->
   <div id="egg-toast" aria-hidden="true"></div>
 
-  <!-- idle-orbit satellite -->
-  <div id="satellite" aria-hidden="true">🛰️</div>
+  <!-- idle flyby -->
+  <div id="flyby" aria-hidden="true">✈️</div>
 
   <!-- ============ NAV ============ -->
   <nav id="nav">
@@ -633,26 +799,11 @@
           <li><a href="#projects">Projects</a></li>
           <li><a href="#contact">Contact</a></li>
         </ul>
-        <button class="theme-toggle egg-btn" id="eggToggle" aria-label="Easter eggs cheatsheet" aria-expanded="false" title="Secrets"><i class="fa fa-rocket"></i></button>
         <button class="theme-toggle" id="themeToggle" aria-label="Toggle light/dark theme"><i class="fa fa-moon-o"></i></button>
         <button class="burger" id="burger" aria-label="Menu"><i class="fa fa-bars"></i></button>
       </div>
     </div>
 
-    <!-- easter-egg cheatsheet popover -->
-    <div id="egg-sheet" role="dialog" aria-label="Hidden features" hidden>
-      <div class="es-head"><i class="fa fa-rocket"></i> Hidden Features <span class="es-hint">try them</span></div>
-      <ul class="es-list">
-        <li><span class="es-do">Triple-click the <b>NC</b> logo</span><span class="es-key">or type <kbd>liftoff</kbd></span><span class="es-fx">→ full launch countdown</span></li>
-        <li><span class="es-do">Konami code</span><span class="es-key"><kbd>↑↑↓↓←→←→ B A</kbd></span><span class="es-fx">→ launch scrub</span></li>
-        <li><span class="es-do">Click the little <span aria-hidden="true">🚀</span> rocket</span><span class="es-fx">→ barrel-roll boost</span></li>
-        <li><span class="es-do">Type an event</span><span class="es-key"><kbd>apogee</kbd> <kbd>meco</kbd> <kbd>seco</kbd></span><span class="es-fx">→ jump to that stage</span></li>
-        <li><span class="es-do">Type</span><span class="es-key"><kbd>martian</kbd></span><span class="es-fx">→ a certain quote</span></li>
-        <li><span class="es-do">Type</span><span class="es-key"><kbd>struts</kbd></span><span class="es-fx">→ inside joke</span></li>
-        <li><span class="es-do">Leave the page idle</span><span class="es-fx">→ watch the skyline 🛰️</span></li>
-        <li><span class="es-do">Open the browser console</span><span class="es-fx">→ a note for you</span></li>
-      </ul>
-    </div>
   </nav>
 
   <!-- ============ HERO ============ -->
@@ -731,7 +882,7 @@
   </section>
 
   <!-- ============ EXPERIENCE ============ -->
-  <section class="section-pad" id="experience" style="background:var(--bg-2)">
+  <section class="section-pad" id="experience">
     <div class="container">
       <div class="section-head reveal">
         <span class="kicker">Where I've worked</span>
@@ -801,7 +952,7 @@
   </section>
 
   <!-- ============ DATA / PLOTS ============ -->
-  <section class="section-pad" id="data" style="background:var(--bg-2)">
+  <section class="section-pad" id="data">
     <div class="container">
       <div class="section-head reveal">
         <span class="kicker">Telemetry &amp; analysis</span>
@@ -894,6 +1045,7 @@
 
   <button class="back-top" id="backTop" aria-label="Back to top"><i class="fa fa-chevron-up"></i></button>
 
+  <script src="js/spacecraft.js" defer></script>
   <script src="js/portfolio.js" defer></script>
 </body>
 </html>
