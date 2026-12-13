@@ -273,6 +273,9 @@
   var P = "img/Projects/";
   var PROJECTS = [
     // featured
+    { t: "Signal Lab", cat: "Software", date: "Dec 2026", img: "tools/signal-lab/preview.png", feat: 1,
+      d: "How much noise can you remove without losing the signal? Compare five filters, zero a sensor over a chosen interval and inspect the residuals. Try the test bench or open a CSV in your browser.",
+      links: [["Open Signal Lab", "tools/signal-lab.html"]] },
     { t: "UCI Rocket Project Journal", cat: "UCI Rocket", date: "Jun 2021", img: P+"3a.jpg", feat: 1,
       d: "My weekly journal logging all progress on the UCI Rocket Project — a running summary of my experience and everything I worked on.",
       links: [["Read journal", "https://docs.google.com/document/d/1KTQIJzyqYhP-Qn-f8gs7SRslmMdRTiT_wWV-RPc_aH4/edit?usp=sharing"]] },

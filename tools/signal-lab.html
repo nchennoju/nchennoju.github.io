@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Explore telemetry with interactive filters, windowed taring and variance plots. Run a synthetic test or analyze a CSV locally in your browser."
+    />
+    <title>Signal Lab · Nitish Chennoju</title>
+    <link rel="stylesheet" href="signal-lab.css" />
+    <script defer src="signal-lab/plotly-cartesian.min.js"></script>
+    <script defer src="signal-lab.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="../#tools" title="Back to projects">← Projects</a>
+      <h1>
+        <svg
+          width="32"
+          height="24"
+          viewBox="0 0 32 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path d="M0 12H7L11 3L16 21L21 7L25 12H32" />
+        </svg>
+        SIGNAL LAB
+      </h1>
+      <span id="filename"></span>
+      <button id="demo">Test bench</button>
+      <input hidden id="file" type="file" accept=".csv,.tsv,.txt" />
+      <button class="primary" id="open">Open CSV</button
+      ><button id="save">Export CSV</button
+      ><button id="theme" aria-label="Switch theme" title="Switch theme">
+        ◐
+      </button>
+    </header>
+    <div id="notice" role="alert" hidden></div>
+    <div class="stats" id="stats"></div>
+    <main>
+      <aside>
+        <h2>Data explorer <span id="count"></span></h2>
+        <div class="pad">
+          <input
+            id="search"
+            type="search"
+            placeholder="Search signals"
+            aria-label="Search signals"
+          />
+          <div id="channels"></div>
+        </div>
+        <div id="synthetic">
+          <h2>Test bench</h2>
+          <div class="pad">
+            <label
+              >Waveform<select id="shape">
+                <option>Mixed sine</option>
+                <option>Step</option>
+                <option>Ramp</option>
+                <option>Constant</option>
+              </select></label
+            >
+            <label>Noise σ <output id="sigma"></output></label
+            ><input
+              type="range"
+              id="noise"
+              min="0"
+              max=".6"
+              step=".01"
+              value=".12"
+              aria-label="Noise standard deviation"
+            />
+            <label
+              ><input type="checkbox" id="spikes" checked /> Electrical
+              spikes</label
+            >
+            <button id="new">Regenerate noise</button>
+          </div>
+        </div>
+      </aside>
+      <section>
+        <nav id="tabs">
+          <button>Signal</button><button>Variance</button
+          ><button>Residuals</button><button>Spectrum</button
+          ><button>Anomalies</button><button>Statistics</button
+          ><button>Samples</button>
+        </nav>
+        <div class="bar">
+          <strong id="title"></strong><button id="fit">Fit axes</button
+          ><button id="png">PNG</button>
+        </div>
+        <div id="chart"></div>
+        <div id="table" hidden></div>
+        <div class="info" id="info"></div>
+      </section>
+      <aside>
+        <h2>Processing <span>Parallel</span></h2>
+        <div id="filters" class="pad"></div>
+        <h2>Windowed tare</h2>
+        <div class="pad">
+          <p>Zoom across a baseline on Signal or enter elapsed seconds.</p>
+          <div class="pair">
+            <label
+              >From (s)<input
+                id="from"
+                type="number"
+                min="0"
+                step="any" /></label
+            ><label
+              >To (s)<input id="to" type="number" min="0" step="any"
+            /></label>
+          </div>
+          <div id="mean" class="numbers"></div>
+          <div class="pair">
+            <button id="tare" class="primary">Apply tare</button
+            ><button id="clear">Clear</button>
+          </div>
+          <small id="applied"></small>
+        </div>
+        <h2>Analysis</h2>
+        <div class="pad">
+          <label
+            >Window (s)<input id="window" type="number" min=".001" step="any"
+          /></label>
+          <label
+            >Outlier gate (σ)<input
+              type="number"
+              min="1"
+              max="20"
+              step=".5"
+              value="4"
+              id="gate"
+          /></label>
+        </div>
+      </aside>
+    </main>
+    <footer>
+      <span>Browser demo · Drop a CSV anywhere. Files stay on this device.</span
+      ><a
+        href="https://github.com/nchennoju/Level_1_Model_Rocket/tree/main/signal-lab"
+        >Full desktop console ↗</a
+      >
+    </footer>
+  </body>
+</html>
