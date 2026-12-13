@@ -1,10 +1,10 @@
 // Original portfolio illustrations. Local drawing coordinates are centered on the plate.
 window.projectDrawing = (() => {
-  const ink = "#e0f4ff",
-    blue = "#64c5ff",
-    faint = "#32719c",
-    paper = "#092644",
-    fill = "#123f66";
+  const ink = "var(--drawing-ink, #e0f4ff)",
+    blue = "var(--drawing-blue, #64c5ff)",
+    faint = "var(--drawing-guide, #32719c)",
+    paper = "var(--drawing-paper, #092644)",
+    fill = "var(--drawing-fill, #123f66)";
   const repeat = (n, draw) =>
     Array.from({ length: n }, (_, i) => draw(i)).join("");
   const group = (transform, body) =>

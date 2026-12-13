@@ -427,10 +427,21 @@
   function filtered() {
     return PROJECTS.filter(function (p) { return activeCat === "All" || p.cat === activeCat; });
   }
-  grid.addEventListener("click",function(e) {
-    var button=e.target.closest(".proj-img");
-    if(button) button.setAttribute("aria-pressed",String(button.getAttribute("aria-pressed")!=="true"));
-  });
+  // On touch-only displays, reveal the card at the middle of the viewport.
+  var touchPreview;
+  function watchCards() {
+    if (touchPreview) touchPreview.disconnect();
+    grid.querySelectorAll(".in-view").forEach(function (el) { el.classList.remove("in-view"); });
+    if (!window.IntersectionObserver || !window.matchMedia("(any-hover: none) and (pointer: coarse)").matches) return;
+    var inset = Math.max(0, Math.floor(window.innerHeight / 2) - 2);
+    touchPreview = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        entry.target.classList.toggle("in-view", entry.isIntersecting);
+      });
+    }, { rootMargin: "-" + inset + "px 0px" });
+    grid.querySelectorAll(".proj").forEach(function (el) { touchPreview.observe(el); });
+  }
+  window.addEventListener("resize", watchCards);
 
   function card(p) {
     var art = window.projectDrawing ? window.projectDrawing(p.drawing, PROJECTS.indexOf(p) + 1) : "";
@@ -439,15 +450,16 @@
       return '<a href="' + l[1] + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + '>' +
         '<i class="fa fa-' + (ext ? "external-link" : "play-circle-o") + '"></i> ' + l[0] + '</a>';
     }).join("");
-    return '<article class="proj reveal">' +
-      '<button type="button" class="proj-img' + (art ? '' : ' original-only') + '" aria-label="Original image for ' + p.t + '" aria-pressed="false"><span class="proj-cat">' + p.cat + '</span>' +
-      art + '<img loading="lazy" src="' + p.img + '" alt="' + p.t + '" onerror="this.src=\'img/project-bg.png\'"></button>' +
+    return '<article class="proj reveal" tabindex="0" aria-label="' + p.t + '">' +
+      '<div class="proj-img' + (art ? '' : ' original-only') + '"><span class="proj-cat">' + p.cat + '</span>' +
+      art + '<img loading="lazy" src="' + p.img + '" alt="' + p.t + '" onerror="this.src=\'img/project-bg.png\'"></div>' +
       '<div class="proj-body"><h3>' + p.t + '</h3><div class="date">' + p.date + '</div>' +
       '<p>' + p.d + '</p>' + (links ? '<div class="proj-links">' + links + '</div>' : '') + '</div></article>';
   }
   function render() {
     var list = filtered();
     grid.innerHTML = list.slice(0, shown).map(card).join("");
+    watchCards();
     loadMoreBtn.style.display = shown >= list.length ? "none" : "";
     observeReveals();
     // reveal these immediately-ish so filtered results don't stay invisible

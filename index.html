@@ -328,22 +328,20 @@
     display:flex;flex-direction:column;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s,border-color .35s;
   }
   .proj:hover{transform:translateY(-8px);box-shadow:var(--shadow);border-color:var(--accent)}
-  .proj-img{display:block;width:100%;aspect-ratio:16/10;overflow:hidden;position:relative;background-color:#082341;
-    background-image:linear-gradient(#69bfff12 1px,transparent 1px),linear-gradient(90deg,#69bfff12 1px,transparent 1px);
-    background-size:5% 8%;background-position:center;
-    border:0;padding:0;cursor:pointer;text-align:left;font:inherit}
-  .proj-img img,.proj-img .drawing{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  .proj-img img{opacity:0;transition:opacity .32s}
-  .proj-img .drawing{transition:opacity .32s;pointer-events:none}
-  .proj-img[aria-pressed=false]:focus-visible .drawing{filter:brightness(1.16)}
-  .proj-img:focus-visible{outline:3px solid var(--accent);outline-offset:-4px}
+  .proj-img{aspect-ratio:16/10;overflow:hidden;position:relative;background-color:#082341;
+    --grid-line:#69bfff12;
+    background-image:linear-gradient(var(--grid-line) 1px,transparent 1px),linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);
+    background-size:5% 8%;background-position:center}
+  [data-theme="light"] .proj-img{background-color:#f3f9ff;--grid-line:#1763a115;
+    --drawing-ink:#09294a;--drawing-blue:#075eaa;--drawing-guide:#6596b9;
+    --drawing-paper:#f7fbff;--drawing-fill:#d0e8fa}
+  .proj-img img,.proj-img .drawing{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+    transition:opacity .2s ease;pointer-events:none}
+  .proj-img img{opacity:0}
+  .proj:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+  .proj-img.original-only img,.proj:is(:hover,:focus-visible,:has(:focus-visible),.in-view) .proj-img img{opacity:1}
+  .proj:is(:hover,:focus-visible,:has(:focus-visible),.in-view) .drawing{opacity:0}
   .proj-cat{z-index:2;pointer-events:none}
-  .proj-img[aria-pressed=true] img,.proj-img.original-only img{opacity:1}
-  .proj-img[aria-pressed=true] .drawing{opacity:0}
-  @media (hover:hover) and (pointer:fine){
-    .proj:hover .proj-img img{opacity:1}
-    .proj:hover .proj-img .drawing{opacity:0}
-  }
   .proj-cat{position:absolute;top:.75rem;left:.75rem;font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;background:var(--nav-bg);backdrop-filter:blur(8px);color:var(--accent);padding:.3rem .7rem;border-radius:100px;border:1px solid var(--border)}
   .proj-body{padding:1.25rem 1.35rem 1.5rem;flex:1;display:flex;flex-direction:column}
   .proj-body h3{font-size:1.12rem;margin-bottom:.5rem}
