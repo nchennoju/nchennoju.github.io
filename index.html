@@ -328,20 +328,22 @@
     display:flex;flex-direction:column;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s,border-color .35s;
   }
   .proj:hover{transform:translateY(-8px);box-shadow:var(--shadow);border-color:var(--accent)}
-  .proj-img{aspect-ratio:16/10;overflow:hidden;position:relative;background:var(--surface-2)}
-  .proj-img img{width:100%;height:100%;object-fit:cover;transition:transform .6s}
-  .proj:hover .proj-img img{transform:scale(1.08)}
-  /* blueprint scan on hover: a faint schematic grid + a scan-line sweep */
-  .proj-img::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;
-    transition:opacity .35s;mix-blend-mode:screen;
-    background-image:linear-gradient(var(--accent-glow) 1px,transparent 1px),
-                     linear-gradient(90deg,var(--accent-glow) 1px,transparent 1px);
-    background-size:22px 22px}
-  .proj-img::after{content:"";position:absolute;left:0;right:0;height:34%;z-index:3;pointer-events:none;opacity:0;
-    background:linear-gradient(180deg,transparent,rgba(71,171,236,.35),transparent);top:-40%}
-  .proj:hover .proj-img::before{opacity:.5}
-  .proj:hover .proj-img::after{opacity:1;animation:scanSweep 1.5s linear infinite}
-  @keyframes scanSweep{0%{top:-40%}100%{top:110%}}
+  .proj-img{display:block;width:100%;aspect-ratio:16/10;overflow:hidden;position:relative;background-color:#082341;
+    background-image:linear-gradient(#69bfff12 1px,transparent 1px),linear-gradient(90deg,#69bfff12 1px,transparent 1px);
+    background-size:5% 8%;background-position:center;
+    border:0;padding:0;cursor:pointer;text-align:left;font:inherit}
+  .proj-img img,.proj-img .drawing{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .proj-img img{opacity:0;transition:opacity .32s}
+  .proj-img .drawing{transition:opacity .32s;pointer-events:none}
+  .proj-img[aria-pressed=false]:focus-visible .drawing{filter:brightness(1.16)}
+  .proj-img:focus-visible{outline:3px solid var(--accent);outline-offset:-4px}
+  .proj-cat{z-index:2;pointer-events:none}
+  .proj-img[aria-pressed=true] img,.proj-img.original-only img{opacity:1}
+  .proj-img[aria-pressed=true] .drawing{opacity:0}
+  @media (hover:hover) and (pointer:fine){
+    .proj:hover .proj-img img{opacity:1}
+    .proj:hover .proj-img .drawing{opacity:0}
+  }
   .proj-cat{position:absolute;top:.75rem;left:.75rem;font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;background:var(--nav-bg);backdrop-filter:blur(8px);color:var(--accent);padding:.3rem .7rem;border-radius:100px;border:1px solid var(--border)}
   .proj-body{padding:1.25rem 1.35rem 1.5rem;flex:1;display:flex;flex-direction:column}
   .proj-body h3{font-size:1.12rem;margin-bottom:.5rem}
@@ -973,6 +975,7 @@
 
   <button class="back-top" id="backTop" aria-label="Back to top"><i class="fa fa-chevron-up"></i></button>
 
+  <script src="js/project-drawings.js" defer></script>
   <script src="js/portfolio.js" defer></script>
 </body>
 </html>
