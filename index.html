@@ -349,6 +349,30 @@
   .proj-body p{font-size:.9rem;color:var(--text-dim);flex:1}
   .proj-links{display:flex;gap:1rem;margin-top:1rem;font-size:.85rem;font-weight:600}
   .proj-links a{display:inline-flex;align-items:center;gap:.35rem}
+  #blog{padding:3.5rem 0;scroll-margin-top:70px;background:var(--surface);border-block:1px solid var(--border)}
+  #blog .container{display:grid;grid-template-columns:1fr 2.6fr;gap:3rem}
+  #blog .section-head{text-align:left;margin:0}
+  #blog h2{margin:.2rem 0 .6rem}
+  #blog .section-head p{font-size:.9rem;margin:0;color:var(--text-dim)}
+  #blog details{border-bottom:1px solid var(--border);scroll-margin-top:90px}
+  #blog details:first-child{border-top:1px solid var(--border)}
+  #blog summary{cursor:pointer;display:grid;grid-template-columns:7.6rem 1fr 1.4rem;gap:.85rem;align-items:center;
+    list-style:none;padding:1.15rem 0;font-weight:600;line-height:1.45}
+  #blog summary::-webkit-details-marker{display:none}
+  #blog summary span{font:600 .73rem/1.5 Consolas,monospace;letter-spacing:.075em;text-transform:uppercase;color:var(--accent)}
+  #blog summary::after{content:"+";font:1.3rem monospace;color:var(--accent)}
+  #blog summary:hover,#blog details[open] summary{color:var(--accent)}
+  #blog details[open] summary::after{content:"−"}
+  #blog article{max-width:68ch;padding:0 1rem 1.5rem 0;color:var(--text-dim);font-size:.96rem;line-height:1.75}
+  #blog article p{margin-bottom:.8rem}
+  #blog article a{font-weight:600;color:var(--accent)}
+  @media(min-width:861px) and (max-width:1050px){.nav-links a{padding-inline:.48rem}}
+  @media(max-width:760px){
+    #blog .container{grid-template-columns:1fr;gap:1.5rem}
+    #blog summary{grid-template-columns:1fr 1.4rem;gap:.35rem}
+    #blog summary span{grid-column:1}
+    #blog summary::after{grid-column:2;grid-row:1/3}
+  }
   .load-more-wrap{text-align:center;margin-top:2.5rem}
 
   /* ============================ PLOTS ============================ */
@@ -724,6 +748,7 @@
           <li><a href="#rocket">UCI Rocket</a></li>
           <li><a href="#data">Data</a></li>
           <li><a href="#projects">Projects</a></li>
+          <li><a href="#blog">Blog</a></li>
           <li><a href="#contact">Contact</a></li>
         </ul>
         <button class="theme-toggle" id="themeToggle" aria-label="Toggle light/dark theme"><i class="fa fa-moon-o"></i></button>
@@ -942,6 +967,45 @@
       <div class="filters reveal" id="filters"></div>
       <div class="proj-grid" id="projGrid"></div>
       <div class="load-more-wrap"><button class="btn btn-ghost" id="loadMore">Load more projects</button></div>
+    </div>
+  </section>
+
+  <section id="blog" aria-labelledby="blog-title">
+    <div class="container">
+      <div class="section-head">
+        <span class="kicker">Blog</span>
+        <h2 id="blog-title">Field notes</h2>
+        <p>Short reads from the projects above.</p>
+      </div>
+      <div>
+        <!-- Keep the newest entry first for the terminal's latest command. -->
+        <details id="note-filter-lag">
+          <summary><span>Signal Lab</span>What did the filter take away?</summary>
+          <article>
+            <p>Try a step signal in Signal Lab. Set the noise to zero, turn off electrical spikes and leave only the moving average enabled. The reference jumps straight to its new level. The filtered trace climbs a ramp.</p>
+            <p>At 100 samples per second, a 15-sample moving average takes 14 intervals, or 140 milliseconds, to replace every old reading after the first new sample arrives. Widen the window to 51 samples and that ramp lasts half a second.</p>
+            <p>Now switch to Residuals. That triangle at the step is a piece of the signal the filter removed, even though the input contained no noise.</p>
+            <a href="tools/signal-lab.html">Try it in Signal Lab ↗</a>
+          </article>
+        </details>
+        <details id="note-blueprints">
+          <summary><span>Site design</span>Why the project cards start as drawings</summary>
+          <article>
+            <p>A circuit board on a workbench, a research poster and a screenshot have little in common at thumbnail size. Tracing every edge made the grass under the rover just as prominent as the rover itself.</p>
+            <p>The second pass started with a question. Which shapes make this project recognizable? For the quadcopter, four rotor circles around an X were enough. For the watch, it was the strap and the ring around the time.</p>
+            <p>Each card now has its own SVG drawing. Hover over the description to compare it with the source image, or scroll the card into the center of a phone screen.</p>
+            <a href="#projGrid">Compare the drawings ↗</a>
+          </article>
+        </details>
+        <details id="note-tare">
+          <summary><span>Measurement</span>Choosing a zero point for a noisy sensor</summary>
+          <article>
+            <p>Suppose an unloaded sensor reads 0.08, 0.11 and 0.11 volts. Zeroing against the first reading leaves the other two at 0.03 volts. Zeroing against the three-reading average of 0.10 volts centers that whole interval on zero.</p>
+            <p>The tricky part is choosing the interval. Include the start of a real change and the baseline will absorb part of it. Pick a steady stretch, check the valid sample count and compare the result with a second quiet stretch.</p>
+            <a href="tools/signal-lab.html">Explore windowed tare ↗</a>
+          </article>
+        </details>
+      </div>
     </div>
   </section>
 

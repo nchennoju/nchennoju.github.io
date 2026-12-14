@@ -376,9 +376,9 @@
     { drawing: "chat", t: "The ASU Outlook — Confessions", cat: "Web", date: "2020", img: "img/project-bg.png",
       d: "An anonymous student confessions / outlook page I built during my time at ASU.",
       links: [["Open", "confessions.html"]] },
-    { drawing: "report", t: "Test Report Viewer", cat: "Software", date: "2023", img: "img/project-bg.png",
-      d: "A clean HTML test-report viewer for visualizing engineering test results.",
-      links: [["Open", "test_report.html"]] },
+    { drawing: "report", t: "Test Report Viewer", cat: "Software", date: "2023", img: "img/test-report-preview.png",
+      d: "Review 20 synthetic checks in groups, jump to failures and inspect individual readings against their limits.",
+      links: [["Explore report", "test_report.html"]] },
     { drawing: "cards", t: "Interactive Greeting Cards", cat: "Fun", date: "2024–25", img: "img/project-bg.png",
       d: "A series of animated, interactive greeting-card microsites — a Ford's-Garage birthday card, a Porsche-themed card with audio, a Barbie card, and more.",
       links: [["Ford's Garage", "cards/bdaycard.html"], ["Barbie Deluxe", "cards/gpt2.html"]] },
@@ -1088,6 +1088,15 @@
     const output = dialog.querySelector("[role=log]");
     const history = [];
     let cursor = 0, draft = "";
+    // Browser-local homepage loads only. Count a page once, not each terminal invocation.
+    let hits;
+    try {
+      const key = "nc-home-loads";
+      const prior = Number(localStorage.getItem(key));
+      const total = Number.isSafeInteger(prior) && prior >= 0 ? prior + 1 : 1;
+      localStorage.setItem(key, String(total));
+      hits = total;
+    } catch { /* Storage can be blocked by browser settings. */ }
     const commands = new Map();
     function add(name, description, action) {
       commands.set(name, {description, action});
@@ -1109,6 +1118,7 @@
     function showHelp() {
       const list = print("", "command-list");
       commands.forEach(({description}, name) => {
+        if (name === "hits") return;
         const button = document.createElement("button");
         button.type = "button";
         button.textContent = name;
@@ -1120,6 +1130,19 @@
       output.scrollTop = output.children.length === 2 ? 0 : Math.max(0, list.offsetTop - 8);
     }
     add("help", "Show all commands · tap to run", showHelp);
+    add("hits", "Local homepage loads", () => {
+      print(hits === undefined ? "Counter unavailable. Browser storage is disabled." :
+        "Homepage loads on this browser only · " + hits.toLocaleString() + " (includes refreshes)");
+    });
+    add("report", "Open the interactive test report", () => { location.href = "test_report.html"; });
+    add("blog", "Browse the field notes", () => jump("blog"));
+    add("latest", "Open the newest field note", () => {
+      const entry = document.querySelector("#blog details");
+      if (!entry) return print("No notes yet.");
+      entry.open = true;
+      jump(entry.id);
+      entry.querySelector("summary").focus({preventScroll:true});
+    });
     add("liftoff", "Start countdown with sound · Esc to abort", () => { close(); secrets.liftoff(); });
     add("scrub", "Run the Konami launch scrub", () => { close(); secrets.scrub(); });
     add("roll", "Roll the scroll rocket", () => {
@@ -1185,7 +1208,7 @@
         cursor = Math.max(0, Math.min(history.length,cursor + (e.key === "ArrowUp" ? -1 : 1)));
         input.value = history[cursor] || draft;
       } else if (e.key === "Tab" && !e.shiftKey && input.value) {
-        const matches = [...commands.keys()].filter(k => k.startsWith(input.value.toLowerCase()));
+        const matches = [...commands.keys()].filter(k => k !== "hits" && k.startsWith(input.value.toLowerCase()));
         if (matches.length === 1 && input.value !== matches[0]) {
           e.preventDefault(); input.value = matches[0];
         }
