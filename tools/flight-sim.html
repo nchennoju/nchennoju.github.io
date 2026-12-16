@@ -29,6 +29,7 @@ canvas{display:block;width:100%;height:100%}.stage{flex:1;position:relative;min-
 .controls{border-top:1px solid var(--line);padding:9px 12px;font-size:12px;color:#c2d2e4;flex-wrap:wrap}
 .controls select{padding:4px}.controls label{display:flex;align-items:center;gap:5px}.controls input[type=range]{width:70px;min-width:45px;flex:1}
 input{accent-color:var(--a);cursor:pointer}#ahead{accent-color:var(--p)}
+#attMode{padding:4px 6px;min-width:0;max-width:52%}
 #angles{text-align:center;font:12px Consolas,monospace;color:#bdd0e2;padding:6px}
 #wind{height:94px;border-top:1px solid var(--line)}
 footer{margin-top:12px;padding:12px 16px}.timeline{position:relative;flex:1;min-width:130px}
@@ -72,13 +73,24 @@ footer{margin-top:12px;padding:12px 16px}.timeline{position:relative;flex:1;min-
 @media(max-width:620px){.center{height:clamp(435px,calc(100dvh - 388px),520px)}.stats{padding:10px 0;row-gap:9px}
 header{min-height:56px}.controls{padding:8px}.controls label{gap:3px}}
 @media(max-width:360px){.center{height:480px}}
+#lab{order:3;margin-top:10px;border:1px solid var(--line);border-radius:10px;background:var(--pane);font:12px Consolas,monospace;color:#bbcee0}
+#lab summary{cursor:pointer;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 15px}
+#lab summary::before{content:'＋';color:var(--a)}#lab[open] summary::before{content:'−'}
+#lab summary b{color:var(--a);letter-spacing:.06em}#lab output{color:white}
+#lab .controls{gap:16px}#lab input[type=range]{width:95px}#lab p{line-height:1.5;padding:0 14px}
+#altMode{padding:4px 6px;min-width:0;max-width:100%}
+#charts .altSelect{padding:6px 10px;font:11px Consolas,monospace;border-bottom:1px solid var(--line);color:var(--mut);display:flex;align-items:center;justify-content:space-between;gap:4px}
+#rawVal{white-space:nowrap}#truthLabel{color:var(--a)}#rawVal,#lab output{font-variant-numeric:tabular-nums}
+@media(max-width:960px){#charts{height:465px}#lab{order:1}#lab summary{gap:8px}#lab .controls{gap:10px}}
+@media(max-width:460px){#lab summary{font-size:11px}#lab summary b{width:85%}}
 </style></head>
 <body><main><nav class="toolnav" aria-label="Mission Control"><a href="../index.html#tools">← Projects / Tools</a><a href="methalox.html">PTR Launch 1</a><a aria-current="page" href="flight-sim.html">Simulator</a><a href="vtf2.html">VTF 2</a></nav>
 <header><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="17" stroke="#39728a"/><path d="M5 30L23 4l8 31-12-9z" fill="#55ebcd"/><path d="M5 30l16-11 2-15" fill="#d9ffff"/><path d="M10 34L22 21" stroke="#07101b" stroke-width="3"/></svg>
 <h1>MISSION CONTROL</h1><span class="tag">● SIMULATOR V3</span><span class="meta push" id="run"></span><button id="newRun">↻ New run</button></header>
-<div class="stats"><div><small>Flight phase</small><strong id="phase" style="color:var(--a)"></strong></div><div><small>Altitude</small><strong id="alt"></strong></div><div><small>Speed</small><strong id="spd"></strong></div><div><small>Peak so far</small><strong id="peak"></strong></div><div><small>Wind</small><strong id="ws"></strong></div></div>
+<div class="stats"><div><small>Flight phase</small><strong id="phase" style="color:var(--a)"></strong></div><div><small id="altTitle">Altitude</small><strong id="alt"></strong></div><div><small>Speed</small><strong id="spd"></strong></div><div><small>Peak so far</small><strong id="peak"></strong></div><div><small>Wind</small><strong id="ws"></strong></div></div>
 <div class="grid">
-<section class="side" id="charts"><h2><b>01</b> Telemetry <small class="push">10 Hz</small></h2></section>
+<section class="side" id="charts"><h2><b>01</b> Telemetry <small class="push">10 Hz</small></h2>
+<div class="altSelect"><select id="altMode" aria-label="Altitude display"><option value="raw">Raw altitude</option><option value="filter">Kalman</option><option value="both" selected>Kalman + raw</option></select><output id="rawVal"></output></div></section>
 <section class="center"><h2><b>02</b> Flight path <span id="views" class="push"><button id="orbit" class="active">3D terrain</button><button id="topDown">Top down</button><button id="monte" aria-pressed="false">Monte Carlo</button></span></h2>
 <div class="stage"><canvas id="scene" aria-label="Synthetic flight path. Drag to rotate."></canvas><span class="tip">Drag to orbit · Scroll to zoom</span><button id="resetView">Recenter</button></div>
 <div class="legend"><span><i style="color:var(--b)"></i>Trail</span><span><i style="color:#a6b2c2"></i>Baseline</span><span><i style="color:var(--y)"></i>Weather</span><span><i style="color:var(--p);border-style:dashed none none"></i>Rolling fit</span><button id="spread" title="Inspect all 500 simulated endpoints"></button></div>
@@ -89,11 +101,21 @@ header{min-height:56px}.controls{padding:8px}.controls label{gap:3px}}
 </div>
 <div class="controls"><label>History <select id="historySec"><option>1</option><option>3</option><option selected>5</option><option>10</option><option>15</option><option>24</option></select>s</label>
 <label for="ahead">Preview</label><input id="ahead" type="range" min="0" max="24" step=".1" value="24"><output id="preview"></output><label><input type="checkbox" id="gusts" checked>Gusts</label></div></section>
-<section class="side att"><h2><b>03</b> Attitude <small class="push">Drag to orbit</small></h2><div class="stage"><canvas id="model" aria-label="Rotatable model rocket and attitude indicator"></canvas></div><div id="angles"></div><canvas id="wind" aria-label="Wind and gust vectors"></canvas></section></div>
+<section class="side att"><h2><b>03</b> Attitude <select class="push" id="attMode" aria-label="Attitude display" title="Visual only · Raw turns filtering off"><option value="raw">Raw</option><option value="smooth">Smoothed</option><option value="kalman">Kalman</option></select></h2><div class="stage"><canvas id="model" title="Drag to orbit · Double-click to reset" aria-label="Rotatable model rocket and attitude indicator"></canvas></div><div id="angles"></div><canvas id="wind" aria-label="Wind and gust vectors"></canvas></section></div>
 <footer><div class="row transport"><button id="play">▶ Play</button><button id="rewind" aria-label="Rewind">|◀</button><strong id="clock"></strong>
 <div class="timeline"><input type="range" id="time" min="0" max="24" step=".01" value="6" aria-label="Flight time"><div class="phases"><span>BOOST</span><span>COAST</span><span>PARACHUTE</span></div></div>
 <select id="rate" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div></footer>
-<div id="note"><span>V3 · Synthetic playback · Illustrative terrain and wind · Space to play</span><span>R90 encloses 90% of 500 simulated endpoints. Demo only.</span></div>
+<details id="lab"><summary><b>SENSORS &amp; VALIDATION</b>
+<span>RX <output id="delivery"></output></span><span>Raw RMSE <output id="rawErr"></output></span>
+<span>Kalman RMSE <output id="smoothErr"></output></span><span>XY RMSE <output id="xyErr"></output></span></summary>
+<div class="controls">
+<label>Altitude σ <input id="noise" type="range" min="0" max="12" step=".25" value="3"><output id="noiseOut"></output></label>
+<label>GPS σ <input id="gps" type="range" min="0" max="10" step=".5" value="1.5"><output id="gpsOut"></output></label>
+<label>Loss <input id="loss" type="range" min="0" max="40" value="3"><output id="lossOut"></output></label>
+<label id="truthLabel"><input id="truth" type="checkbox">Show truth</label>
+<button id="clean">Clean link</button><button id="defaults">Defaults</button><button id="export">Export CSV</button></div>
+<p>The built-in synthetic flight is the test signal. Altitude noise, slow barometer drift, GPS wander and burst losses are added at 10 Hz. Errors use received samples through the current time. The blue trace follows your altitude selection. Kalman + raw adds a gray trace. The pink fit uses raw packets. Mint dashes show the original test signal. Canopy swing is illustrative. The attitude selector changes the model, angle readout and horizon only. Raw turns smoothing off. Drag to orbit the model.</p></details>
+<div id="note"><span>V3 · Synthetic playback · Illustrative terrain and wind · Space to play</span><span>500 synthetic endpoints · Contours P50 / P90 / P95 · Illustrative only.</span></div>
 </main>
 <script>
 'use strict';
@@ -112,9 +134,6 @@ function path(g,pts,color,width=1,dash=[],fill=false){
 }
 function dot(g,x,y,r,c){g.beginPath();g.arc(x,y,r,0,2*PI);g.fillStyle=c;g.fill()}
 function text(g,s,x,y,c=mut,size=11,align='left'){g.font='600 '+size+'px Consolas, monospace';g.textAlign=align;g.fillStyle=c;g.fillText(s,x,y)}
-function sample(rows,u){
- const i=Math.min(239,Math.floor(u*10));return rows[i].map((a,j)=>mix(a,rows[i+1][j],u*10-i))
-}
 function template(u){
  const i=board.findIndex(r=>r[0]>u);if(i<0)return board.at(-1);
  const a=board[i-1],b=board[i];return a.map((v,j)=>mix(v,b[j],(u-a[0])/(b[0]-a[0])))
@@ -133,6 +152,24 @@ function ensemble(seed){
  return Array.from({length:500},()=>Array.from({length:5},normal))
 }
 let seed=5172,draws=ensemble(seed),detail=false;
+// Ellipses from empirical distances in the endpoint cloud's principal axes.
+const levels=[['P50',mint],['P90',gold],['P95','#ff914e']];
+function contours(pts){
+ let xx=0,yy=0,xy=0;
+ for(const [x,y] of pts){xx+=x*x;yy+=y*y;xy+=x*y}
+ const phi=atan2(2*xy,xx-yy)/2,c=cos(phi),s=sin(phi),d=hypot(xx-yy,2*xy);
+ const a=Math.sqrt((xx+yy+d)/(2*pts.length)),b=Math.sqrt(Math.max(0,xx+yy-d)/(2*pts.length));
+ if(!a)return [];
+ const dist=pts.map(([x,y])=>hypot((x*c+y*s)/a,b>a*1e-6?(y*c-x*s)/b:0)).sort((x,y)=>x-y);
+ return [249,449,474].map((index,i)=>{
+   const radius=dist[index]/cos(PI/96),outline=[];
+   for(let j=0;j<=96;j++){
+     const angle=(2*j+1)*PI/96,x=radius*a*cos(angle),y=radius*b*sin(angle);
+     outline.push([x*c-y*s,x*s+y*c])
+   }
+   return [outline,levels[i][1]]
+ })
+}
 function dispersion(f){
  if(!f.fit.length)return null;
  const [x,y,z,end]=f.fit.at(-1),dt=end-t;
@@ -140,11 +177,11 @@ function dispersion(f){
  const tau=2,wind=+$('bias').value*dt,gust=$('gusts').checked?+$('gust').value*Math.sqrt(Math.max(0,2*tau*(dt+tau*Math.expm1(-dt/tau)))):0;
  const drift=+$('drift').value/100;
  const pts=draws.map(([a,b,c,d,e])=>{
-  const dx=wind*a+gust*c+(x-f.cur[0])*drift*e,dy=wind*b+gust*d+(y-f.cur[1])*drift*e;
+  const dx=wind*a+gust*c+(x-f.raw[0])*drift*e,dy=wind*b+gust*d+(y-f.raw[1])*drift*e;
   return [dx,dy,hypot(dx,dy)]
  });
  const sorted=pts.map(p=>p[2]).sort((a,b)=>a-b);
- return {pts,x,y,z,dt,r50:sorted[249],r90:sorted[449],max:sorted[499],label:end>=23.999?'Ground':'+'+dt.toFixed(1)+' s'}
+ return {pts,contours:contours(pts),x,y,z,dt,r50:sorted[249],r90:sorted[449],max:sorted[499],label:end>=23.999?'Ground':'+'+dt.toFixed(1)+' s'}
 }
 function ring(g,x,y,r,col,width=1,dash=[]){
  g.beginPath();g.arc(x,y,r,0,2*PI);g.setLineDash(dash);g.lineWidth=width;g.strokeStyle=col;g.stroke();g.setLineDash([])
@@ -156,14 +193,11 @@ function scatter(g,m,x,y,size,extent,mini){
   const u=size*j/4,l=j?'#20394c':'#426079';
   path(g,[[u,-size],[u,size]],l,.8);path(g,[[-size,u],[size,u]],l,.8)
  }
- if(m.r90>0){
-  dot(g,0,0,m.r90*unit,'#ff78c511');
-  ring(g,0,0,m.r90*unit,pink,mini?1:1.5,[4,3]);
-  ring(g,0,0,m.r50*unit,mint,1);
- }
+
  for(const [dx,dy,r] of m.pts){
-  dot(g,dx*unit,-dy*unit,mini?.95:1.95,r<=m.r50?'#70f4dcbb':r<=m.r90?'#ff8dcdba':'#afbdd688')
+  dot(g,dx*unit,-dy*unit,mini?.95:1.95,'#ff97cc88')
  }
+ for(const [pts,col] of m.contours)path(g,pts.map(([a,b])=>[a*unit,-b*unit]),col,mini?1:1.6);
  path(g,[[-5,0],[5,0]],'white',1.3);path(g,[[0,-5],[0,5]],'white',1.3);
  g.restore()
 }
@@ -175,7 +209,8 @@ function detailChart(g,w,h,m){
  const right=clamp(w*.34,130,194),cw=w-right,sz=Math.min(cw-52,h-60)/2;
  const x=cw/2,y=h/2,extent=Math.max(75,Math.ceil(m.max/25)*25);
  scatter(g,m,x,y,sz,extent,false);
- text(g,'N',x,y-sz-9,mint,11,'center');
+ levels.forEach(([name,color],i)=>text(g,name,x+(i-1)*Math.min(48,sz*.63),y-sz-9,color,10,'center'));
+ text(g,'N',x-sz+4,y-sz+13,mut,10);
  text(g,'E',x+sz+9,y+4,mint,11);
  text(g,'±'+extent+' m',x,y+sz+19,mut,10,'center');
  const l=cw+13;
@@ -207,9 +242,8 @@ function miniPlot(g,w,h,m){
 function footprints(g,project,f){
  const m=f.mc;
  if(!m)return;
- const circle=r=>Array.from({length:81},(_,j)=>project([m.x+r*cos(j*PI/40),m.y+r*sin(j*PI/40),m.z]));
- const edge=circle(m.r90);
- path(g,edge,'#ff78c522',1,[],true);
+ const outlines=m.contours.map(([pts,col])=>[pts.map(([x,y])=>project([m.x+x,m.y+y,m.z])),col]);
+ if(outlines.length)path(g,outlines[1][0],'#ffd16618',1,[],true);
  // A small representative subset of endpoints is connected to the fit.
  for(let i=0;i<24;i++){
   const [dx,dy]=m.pts[i*20];
@@ -221,7 +255,7 @@ function footprints(g,project,f){
  for(let [dx,dy,r] of m.pts){
   const [x,y]=project([m.x+dx,m.y+dy,m.z]);dot(g,x,y,1.2,r<=m.r90?'#ff91d082':'#d2dff080')
  }
- path(g,edge,pink,1.4,[5,3]);path(g,circle(m.r50),mint,1.1)
+ for(const [pts,col] of outlines)path(g,pts,col,1.4)
 }
 function options(){
  for(const key of ['bias','gust','drift'])$(key+'Out').textContent=(+$(key).value).toFixed(key==='drift'?0:1)+(key==='drift'?'%':' m/s');
@@ -229,19 +263,78 @@ function options(){
  if($('gust').disabled)$('gustOut').textContent='Off';
 }
 
-function frame(){
- const rows=runs[$('gusts').checked?run:7],i=Math.floor(t*10),cur=sample(rows,t),start=Math.max(0,i-10*+$('historySec').value);
- let dx=0,dy=0,sum=0,den=900,peak=0,trail=[];
- for(let k=0;k<=i;k++){
-  const r=rows[k],b=story[k];peak=Math.max(peak,r[2]);trail.push(r);
-  if(k>=start){dx+=r[0]-.98*b[1];dy+=r[1];sum+=b[3]*(r[2]-b[3]);den+=b[3]**2}
+// Recompute only when the synthetic inputs change. Filtering uses past packets only.
+let telemetryKey='', packets;
+function telemetry(rows){
+ const sigma=+$('noise').value,gps=+$('gps').value,p=+$('loss').value/100;
+ const key=[run,seed,$('gusts').checked,sigma,gps,p].join('/');
+ if(key===telemetryKey)return packets;
+ telemetryKey=key;
+ for(const [id,v] of [['noise',sigma],['gps',gps],['loss',p*100]])$(id+'Out').value=+v.toFixed(2)+(id==='loss'?'%':' m');
+ const normal=normals(seed+10), wander=[0,0];
+ let radio=seed+27,bad=false,drift=0,H=0,V=0,A=1,B=0,C=10000,lastTime=-Infinity;
+ packets=[];
+ rows.forEach((r,i)=>{
+   const raw=r.slice(),time=i/10;
+   for(let j=0;j<2;j++){
+     const decay=Math.exp(-.1/6);
+     wander[j]=decay*wander[j]+Math.sqrt(1-decay**2)*normal();
+     raw[j]+=gps*(2*wander[j]+normal())/Math.sqrt(5)
+   }
+   const decay=Math.exp(-.1/30);
+   drift=decay*drift+Math.sqrt(1-decay**2)*normal();
+   raw[2]+=sigma*(normal()+.4*drift);
+   radio=(Math.imul(radio,1664525)+1013904223)>>>0;
+   bad=i>0 && radio/4294967296<(bad?2/3:p/(3*(1-p)));
+   if(bad)return;
+   const dt=time-lastTime;
+   if(dt>2){H=raw[2];V=0;A=1;B=0;C=10000}
+   else{
+     const a=A+2*dt*B+dt*dt*C+4*dt**3,b=B+dt*C+6*dt**2,c=C+12*dt;
+     const kh=a/(a+1),kv=b/(a+1),pred=H+dt*V,error=raw[2]-pred;
+     H=pred+kh*error;V+=kv*error;
+     A=(1-kh)**2*a+kh**2;B=(1-kh)*(b-kv*a)+kh*kv;C=c-2*kv*b+kv**2*(a+1)
+   }
+   lastTime=time;
+   packets.push({i,time,raw,filtered:H,truth:r})
+ });
+ return packets
+}
+function diagnostics(f){
+ const count=f.rx.length;
+ const rms=fn=>Math.sqrt(f.rx.reduce((s,o)=>s+fn(o)**2,0)/count).toFixed(2)+' m';
+ $('delivery').value=count+'/'+(f.index+1);
+ $('rawErr').value=rms(o=>o.raw[2]-o.truth[2]);
+ $('smoothErr').value=rms(o=>o.filtered-o.truth[2]);
+ $('xyErr').value=rms(o=>hypot(o.raw[0]-o.truth[0],o.raw[1]-o.truth[1]));
+ $('rawVal').value='Raw '+f.raw[2].toFixed(1)+' m';
+ $('altTitle').textContent=f.mode==='raw'?'Altitude':'Kalman alt';
+}
+function receivedPath(g,f,project,color,width){
+ let pts=[],last=-1;
+ for(const o of f.rx){
+   if(o.i!==last+1){path(g,pts,color,width);pts=[]}
+   pts.push(project(o));last=o.i
  }
- trail.push(cur);peak=Math.max(peak,cur[2]);let n=i-start+1,ref=[],fit=[],end=Math.min(24,t+ +$('ahead').value);
- if(end>t)fit.push([...cur.slice(0,3),t]);
+ path(g,pts,color,width)
+}
+function frame(){
+ const rows=runs[$('gusts').checked?run:7],index=Math.floor(t*10+1e-8);
+ const mode=$('altMode').value,rx=telemetry(rows).filter(o=>o.i<=index);
+ const trail=rx.map(o=>{const v=o.raw.slice();if(mode!=='raw')v[2]=o.filtered;return v});
+ const raw=rx.at(-1).raw,cur=trail.at(-1),start=index-10*+$('historySec').value;
+ let dx=0,dy=0,sum=0,den=900,n=0,ref=[],fit=[],end=Math.min(24,t+ +$('ahead').value);
+ for(const o of rx){
+   if(o.i<start)continue;
+   const b=story[o.i],r=o.raw;
+   dx+=r[0]-.98*b[1];dy+=r[1];sum+=b[3]*(r[2]-b[3]);den+=b[3]**2;n++
+ }
+ if(!n||t-rx.at(-1).time>2)end=t;
+ if(end>t)fit.push([...raw.slice(0,3),t]);
  const weather=story.map(b=>[.98*b[1],0,b[3],b[0]]);
  ref=story.map(b=>[.98*b[1],0,b[2],b[0]]);
  for(let j=1;j<=Math.ceil((end-t)*10);j++){let u=Math.min(end,t+j/10),b=template(u);fit.push([.98*b[1]+dx/n,dy/n,b[3]*(1+sum/den),u])}
- const f={rows,cur,trail,ref,weather,fit,peak};f.mc=dispersion(f);return f
+ const f={rows,cur,trail,ref,weather,fit,peak:Math.max(...trail.map(v=>v[2])),rx,index,mode,raw};f.mc=dispersion(f);return f
 }
 
 function landscape(f){
@@ -292,26 +385,104 @@ function landscape(f){
  let p=project(f.cur),foot=project([f.cur[0],f.cur[1],0]);
  path(g,[p,foot],'#9bdcff88',1,[4,5]);dot(g,...foot,3,blue);
  g.lineJoin='round';path(g,f.ref.map(project),'#a6b2c2',1.8);path(g,f.weather.map(project),gold,2);path(g,f.fit.map(project),pink,2.6,[9,4]);
- g.shadowColor=blue;g.shadowBlur=8;path(g,f.trail.map(project),blue,3);dot(g,...p,7,blue);g.shadowBlur=0;dot(g,...p,3.5,'white');
+ if($('truth').checked)path(g,f.rows.slice(0,f.index+1).map(project),mint,2,[5,4]);
+  g.shadowColor=blue;g.shadowBlur=5;receivedPath(g,f,o=>project([o.raw[0],o.raw[1],f.mode==='raw'?o.raw[2]:o.filtered]),blue,2.4);dot(g,...p,7,blue);g.shadowBlur=0;dot(g,...p,3.5,'white');
  const tx=clamp(p[0]+11,6,w-75),ty=clamp(p[1]-25,5,h-26);
  g.fillStyle='#0b2135ee';g.fillRect(tx,ty,68,22);text(g,f.cur[2].toFixed(1)+' m',tx+34,ty+15,'#e5f6ff',11,'center');
  miniPlot(g,w,h,f.mc);
  let x=w-32,y=33;dot(g,x,y,21,'#071827bb');path(g,[[x+b*14,y-a*14],[x-a*4,y-b*4],[x+a*4,y+b*4]],mint,1,[],true);text(g,'N',x-b*10,y+a*10+3,'white',10,'center')
 }
-function attitude(r){
- const [g,w,h]=context($('model')),open=clamp((t-12)/.95,0,1),size=Math.min(w*.37,h*.36)*(1-.34*open);
- const pitch=r[5]*D,yaw=r[6]*D+rot,roll=r[4]*D;
- const cx=w/2,cy=h*(.46+.19*open);
+// Display-only attitude. Keep the shortest quaternion arc across north.
+function orientationQuat([roll,pitch,yaw]){
+ const [r,p,y]=[roll*D/2,-pitch*D/2,-yaw*D/2];
+ const cr=cos(r),sr=sin(r),cp=cos(p),sp=sin(p),cy=cos(y),sy=sin(y);
+ return [cr*cp*cy+sr*sp*sy,sr*cp*cy-cr*sp*sy,cr*sp*cy+sr*cp*sy,cr*cp*sy-sr*sp*cy]
+}
+function orientationAngles([w,x,y,z],previous){
+ const s=clamp(2*(x*z-w*y),-1,1),pitch=Math.asin(s)/D;
+ let roll=atan2(2*(w*x+y*z),1-2*(x*x+y*y))/D,yaw=-atan2(2*(w*z+x*y),1-2*(y*y+z*z))/D;
+ if(Math.abs(s)>1-1e-12){yaw=previous[2];roll=2*atan2(x,w)/D+s*yaw}
+ const wrap=a=>a-360*Math.floor((a+180)/360);
+ const near=angles=>hypot(...angles.map((v,i)=>wrap(v-previous[i])));
+ const alt=[roll+180,180-pitch,yaw+180],base=[roll,pitch,yaw];
+ const best=near(alt)<near(base)?alt:base;
+ return [wrap(best[0]),wrap(best[1]),(best[2]+360)%360]
+}
+function bodyAngles(packet){
+ const angles=packet.raw.slice(4,7),elapsed=Math.max(0,packet.time-12);
+ const u=clamp(elapsed/.43,0,1);
+ angles[1]=mix(angles[1],packet.time>=24?4:83+11*sin(1.7*elapsed),u*u*(3-2*u));
+ return angles
+}
+function attitudeAngles(rx,mode,pose=packet=>packet.raw.slice(4,7)){
+ if(mode==='raw')return pose(rx.at(-1));
+ let q,angles,last=-Infinity,variance=1;
+ for(const packet of rx){
+   const dt=packet.time-last,raw=pose(packet),target=orientationQuat(raw);
+   last=packet.time;
+   if(dt>2||dt<=0){q=target;angles=raw;variance=1;continue}
+   let gain=-Math.expm1(-dt/.32);
+   if(mode==='kalman'){
+     // Isotropic rotational random walk, unit observation variance.
+     const predicted=variance+1.2*dt;
+     gain=predicted/(predicted+1);
+     variance=(1-gain)*predicted
+   }
+   const dot=q.reduce((sum,v,i)=>sum+v*target[i],0);
+   const angle=Math.acos(Math.min(1,Math.abs(dot)));
+   const a=angle>1e-6?sin((1-gain)*angle):1-gain;
+   const b=(angle>1e-6?sin(gain*angle):gain)*(dot<0?-1:1);
+   const mixed=q.map((v,i)=>a*v+b*target[i]),norm=hypot(...mixed);
+   q=mixed.map(v=>v/norm);
+   angles=orientationAngles(q,angles)
+ }
+ return angles
+}
+function attitude(f){
+ const r=f.cur.slice(),angles=attitudeAngles(f.rx,$('attMode').value);
+ r.splice(4,3,...angles);
+ const [g,w,h]=context($('model')),elapsed=Math.max(0,t-12),landed=t>=24;
+ const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+ const stretch=smooth(elapsed/.43),open=smooth((elapsed-.32)/.85);
+ const size=mix(Math.min(w*.37,h*.36),Math.min(w*.29,h*.21),stretch);
+ const mode=$('attMode').value;
+ const swingPitch=mix(r[5],landed?4:83+11*sin(1.7*elapsed),stretch);
+ const pitch=(elapsed>0&&!landed&&mode!=='raw'?attitudeAngles(f.rx,mode,bodyAngles)[1]:swingPitch)*D;
+ const yaw=r[6]*D+rot,roll=r[4]*D;
+ const cx=w*(landed?.39:.5-.035*stretch*sin(1.7*elapsed)),cy=h*(.46+.22*stretch);
  for(let j=1;j<=3;j++){g.strokeStyle='#243a4d';g.beginPath();g.ellipse(w/2,h*.5,w*.135*j,Math.min(h*.12,w*.06)*j,0,0,2*PI);g.stroke()}
  function point(x,y,z){
   let u=y*cos(roll)-z*sin(roll),v=y*sin(roll)+z*cos(roll);
   let q=x*cos(pitch)-v*sin(pitch),up=x*sin(pitch)+v*cos(pitch),north=q*cos(yaw)-u*sin(yaw);
   return [cx+size*(q*sin(yaw)+u*cos(yaw)),cy-size*(up*cos(el)+north*sin(el)),up*sin(el)-north*cos(el)]
  }
- if(open){
-  const R=Math.min(w*.32,h*.25)*open,X=cx+sin(t*1.9)*R*.1,Y=cy+(h*.28-cy)*open;
-  for(let i=-4;i<=4;i++)path(g,[point(.3,0,0),[X+i*R/4,Y]],'#b4cadd',.8);
-  for(let i=-4;i<4;i++){let a=X+i*R/4,b=a+R/4;g.beginPath();g.moveTo(X,Y-.78*R);g.bezierCurveTo(mix(X,a,.76),Y-.78*R,a,Y-.4*R,a,Y);g.quadraticCurveTo((a+b)/2,Y+.1*R,b,Y);g.bezierCurveTo(b,Y-.4*R,mix(X,b,.76),Y-.78*R,X,Y-.78*R);g.fillStyle=i%2?'#ff6338':'#e0edf3';g.fill()}
+ if(stretch){
+   const scale=Math.min(w*.32,h*.25),A=point(.72,0,0);
+   const R=scale*(landed?.49:(.07+.93*open)*(1+.022*sin(3.4*elapsed)));
+   const X=A[0]+scale*(landed?.88:.12*stretch*sin(1.7*elapsed)),Y=A[1]+scale*(landed?.08:-.98*stretch);
+   const rise=scale*(landed?.13:.35+.42*open),panels=[];
+   function cloth(i,j){
+     const a=i*PI/28+rot+.18*elapsed,u=.09+j*(PI/2-.09)/7,bow=sin(i*PI/4)**2;
+     const r=R*sin(u)*(1+.035*bow),x=r*cos(a),z=r*sin(a);
+     const y=rise*cos(u)-.07*R*bow*sin(u)**5+(landed?.09*scale*sin(5*a)*sin(u):0);
+     return [X+x,Y-y*cos(el)+z*sin(el),z*cos(el)+y*sin(el)]
+   }
+   for(let i=0;i<56;i++){
+     if(!(i%4)){
+       const B=cloth(i,7);
+       g.beginPath();g.moveTo(...A);g.quadraticCurveTo((A[0]+B[0])/2,(A[1]+B[1])/2+scale*(landed?.24:.12*(1-stretch)),B[0],B[1]);
+       g.lineWidth=.8;g.strokeStyle='#ceebffb0';g.stroke()
+     }
+     for(let j=0;j<7;j++){
+       const face=[cloth(i,j),cloth(i+1,j),cloth(i+1,j+1),cloth(i,j+1)];
+       const light=.8+.15*cos(i*PI/28+rot+.18*elapsed-2.25)+.14*cos(j*PI/14);
+       const rgb=(Math.floor(i/4)%2?[239,246,255]:[255,102,33]).map(v=>Math.round(v*light));
+       panels.push([face,face.reduce((sum,p)=>sum+p[2],0),'rgb('+rgb+')'])
+     }
+   }
+   for(const [face,,color] of panels.sort((a,b)=>a[1]-b[1])){
+     path(g,face,color,1,[],true);path(g,[...face,face[0]],color,.8)
+   }
  }
  if(t>0&&t<4){
   g.shadowBlur=15;g.shadowColor='#ff7622';
@@ -347,28 +518,30 @@ const charts=[2,3,5].map((k,i)=>{
 });
 function traces(f){
  charts.forEach(([sel,canvas,label],idx)=>{
- const [g,w,h]=context(canvas),k=+sel.value,col=[blue,mint,gold][idx],values=f.rows.map(r=>r[k]);
+ const [g,w,h]=context(canvas),k=+sel.value,col=[blue,mint,gold][idx],values=f.rows.map(r=>r[k]).concat(f.rx.map(o=>o.raw[k]));
  let lo=Math.min(0,...values),hi=Math.max(1,...values,k===2?470:0);
  const X=u=>6+(w-14)*u/24,Y=v=>8+(h-29)*(hi-v)/(hi-lo);
  label.innerHTML=f.cur[k].toFixed(1)+' <span>'+([0,1,2].includes(k)?'m':k>=4&&k<=6?'°':'m/s')+'</span>';label.style.color=col;
  for(let v=0;v<=4;v++)path(g,[[6,Y(mix(lo,hi,v/4))],[w-8,Y(mix(lo,hi,v/4))]],'#24374b');
  for(let x=0;x<=24;x+=6){path(g,[[X(x),8],[X(x),h-21]],'#24374b');text(g,x+'s',X(x),h-5,mut,9,x===24?'right':x?'center':'left')}
  if(k===2){for(let [pts,color] of [[f.ref,'#a6b2c2'],[f.weather,gold],[f.fit,pink]])path(g,pts.map(p=>[X(p[3]),Y(p[2])]),color,1.6,pts===f.fit?[4,3]:[])}
- let pts=f.trail.map((r,i)=>[X(Math.min(i/10,t)),Y(r[k])]),end=pts.at(-1);
+ if(k===2&&f.mode==='both')receivedPath(g,f,o=>[X(o.time),Y(o.raw[2])],'#bccbdaae',1.25);
+ if($('truth').checked)path(g,f.rows.slice(0,f.index+1).map((r,i)=>[X(i/10),Y(r[k])]),mint,1.4,[4,3]);
+ let pts=f.trail.map((r,i)=>[X(f.rx[i].time),Y(r[k])]),end=pts.at(-1);
  const fill=g.createLinearGradient(0,0,0,h);fill.addColorStop(0,col+'4d');fill.addColorStop(1,col+'04');
- path(g,[...pts,[end[0],h-21],[6,h-21]],fill,1,[],true);path(g,pts,col,1.9);path(g,[[X(t),6],[X(t),h-21]],col+'88',1,[2,3]);dot(g,...end,3,col)
+ path(g,[...pts,[end[0],h-21],[6,h-21]],fill,1,[],true);receivedPath(g,f,o=>[X(o.time),Y(k===2&&f.mode!=='raw'?o.filtered:o.raw[k])],col,1.9);path(g,[[X(t),6],[X(t),h-21]],col+'88',1,[2,3]);dot(g,...end,3,col)
  })
 }
 function render(){
- const f=frame(),r=f.cur;
+ const f=frame(),r=f.cur;diagnostics(f);
  $('run').textContent='DEMO  /  '+($('gusts').checked?String(run+1).padStart(2,'0'):'CALM');
- $('phase').textContent=t===0?'Ready':t<4?'Boost':t<12?'Coast':t<24?'Parachute':'Landed';
+ $('phase').textContent=t===0?'Ready':t<4?'Boost':t<12?'Coast':t<12.32?'Deploy':t<13.17?'Inflating':t<24?'Parachute':'Landed';
  for(let [key,val,unit] of [['alt',r[2],'m'],['spd',r[3],'m/s'],['peak',f.peak,'m'],['ws',hypot(...r.slice(7,10)),'m/s']])$(key).innerHTML=val.toFixed(1)+' <span>'+unit+'</span>';
  $('time').value=t;$('clock').textContent='T+'+t.toFixed(2).padStart(5,'0');$('preview').textContent=+$('ahead').value===24?'Ground':+$('ahead').value?$('ahead').value+' s':'Off';
  $('spread').textContent=f.mc?'R90 · '+f.mc.r90.toFixed(1)+' m':'R90 · —';
  options();
  document.querySelectorAll('.phases span').forEach((s,i)=>s.style.borderColor=t>=[0,4,12][i]?mint:'');
- traces(f);landscape(f);attitude(r)
+ traces(f);landscape(f);attitude(f)
 }
 let raf=0;
 function tick(now){
@@ -381,14 +554,27 @@ $('play').onclick=play;
 $('rewind').onclick=()=>{pause();t=0;render()};
 $('time').oninput=e=>{pause();t=+e.target.value;render()};
 $('newRun').onclick=()=>{pause();draws=ensemble(++seed);run=(run+1+Math.floor(Math.random()*6))%7;$('gusts').checked=true;t=0;render();play()};
-for(let id of ['ahead','historySec','gusts','bias','gust','drift'])$(id).oninput=render;
+$('clean').onclick=()=>{for(const id of ['gps','noise','loss'])$(id).value=0;render()};
+$('defaults').onclick=()=>{for(const id of ['gps','noise','loss'])$(id).value=$(id).defaultValue;render()};
+$('export').onclick=()=>{
+ const f=frame(),received=new Map(f.rx.map(o=>[o.i,o]));
+ const lines=['time_s,truth_alt_m,raw_alt_m,kalman_alt_m,received'];
+ f.rows.slice(0,f.index+1).forEach((r,i)=>{
+   const o=received.get(i);
+   lines.push([i/10,r[2],o?.raw[2],o?.filtered,o?1:0].join(','))
+ });
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/csv'}));
+ a.download='flight-'+seed+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+for(let id of ['ahead','historySec','gusts','bias','gust','drift','noise','gps','loss','truth','altMode','attMode'])$(id).oninput=render;
 function setDetail(active){
  detail=active;
  document.querySelector('.center').classList.toggle('detail',detail);
  $('adjust').hidden=!detail;
  $('monte').classList.toggle('active',detail);
  $('monte').setAttribute('aria-pressed',String(detail));
- $('scene').setAttribute('aria-label',detail?'Monte Carlo endpoint scatter with R50 and R90 circles':'Synthetic flight path. Drag to rotate.');
+ $('scene').setAttribute('aria-label',detail?'Monte Carlo endpoint scatter with P50, P90 and P95 contours':'Synthetic flight path. Drag to rotate.');
  $('orbit').classList.toggle('active',!detail&&tilt<PI/2);
  $('topDown').classList.toggle('active',!detail&&tilt===PI/2);
  render()
