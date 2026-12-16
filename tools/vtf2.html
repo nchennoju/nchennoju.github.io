@@ -195,7 +195,9 @@ function refreshPalette(){
 }
 refreshPalette();
 const names=['Fuel','Oxidizer','Pressurant','Avg thrust'];
-let t=6,playing=false,raf=0,last=0;
+// Both published series span 0..20 seconds including both endpoints.
+const duration=20, samplePeriod=duration/(pressure.length-1);
+let t=6,playing=false,raf=0;
 $('stats').innerHTML=['Log time',...names].map((n,i)=>'<div><small>'+n+'</small><strong id="s'+i+'"></strong></div>').join('');
 names.forEach((name,i)=>{
  const label=document.createElement('label');
@@ -215,7 +217,7 @@ function graph(id,idx){
  for(let k of pt?[0,1,2]:[3]){
   if(!$('trace'+k).checked)continue;
   const values=pt?pressure.map(r=>r[k]):load;
-  path(g,values.map((v,j)=>[X(j/10),Y(v)]),colors[k],1.8,k===1?[5,3]:[]);
+  path(g,values.map((v,j)=>[X(j*samplePeriod),Y(v)]),colors[k],1.8,k===1?[5,3]:[]);
   dot(g,X(t),Y(values[idx]),3.5,colors[k])
  }
  path(g,[[X(t),8],[X(t),base]],cursorColor,1.2,[3,3]);
@@ -258,24 +260,50 @@ function animateDiagram(idx){
  }
 }
 function render(){
- const idx=Math.round(t*10);
+ const idx=Math.min(pressure.length-1,Math.floor(t/samplePeriod+1e-9));
  $('time').value=t;
- $('s0').textContent=$('clock').textContent=t.toFixed(1)+' s';
+ $('s0').textContent=$('clock').textContent=(idx*samplePeriod).toFixed(1)+' s';
  [...pressure[idx],load[idx]].forEach((v,k)=>{
   $('s'+(k+1)).textContent=v+'%';
   $('s'+(k+1)).style.color=colors[k];
  });
- animateDiagram(idx);graph('pressure',idx);graph('force',idx)
+ if($('diagram').clientWidth)animateDiagram(idx);
+ if($('pressure').clientWidth)graph('pressure',idx);
+ if($('force').clientWidth)graph('force',idx)
 }
-function pause(){playing=false;cancelAnimationFrame(raf);$('play').textContent='▶ Play'}
-function seek(value){pause();t=clamp(value,0,20);render()}
-function tick(now){
+// Derive log time from the monotonic clock, independent of redraw frequency.
+let anchorTime=0, anchorMs=0, rate=1;
+function anchor(now){
+ anchorTime=t;anchorMs=now;rate=Number($('speed').value)
+}
+function advance(now){
+ t=anchorTime+Math.max(0,now-anchorMs)*rate/1000;
+ if(t>=duration){
+  if($('loop').checked){t%=duration;return}
+  t=duration;playing=false;$('play').textContent='▶ Play'
+ }
+}
+function pause(){
  if(!playing)return;
- t+=(now-last)*.001*Number($('speed').value);last=now;
- if(t>=20){if($('loop').checked)t%=20;else{t=20;pause()}}
- render();if(playing)raf=requestAnimationFrame(tick)
+ advance(performance.now());
+ playing=false;cancelAnimationFrame(raf);$('play').textContent='▶ Play';render()
 }
-$('play').onclick=()=>{if(playing)return pause();if(t>=20)t=0;playing=true;last=performance.now();$('play').textContent='Ⅱ Pause';raf=requestAnimationFrame(tick)};
+function seek(value){playing=false;cancelAnimationFrame(raf);$('play').textContent='▶ Play';t=clamp(value,0,duration);render()}
+function tick(){
+ if(!playing)return;
+ advance(performance.now());render();
+ if(playing)raf=requestAnimationFrame(tick)
+}
+$('speed').onchange=()=>{
+ if(!playing)return;
+ const now=performance.now();advance(now);anchor(now);render()
+};
+$('play').onclick=()=>{
+ if(playing)return pause();
+ if(t>=duration)t=0;
+ playing=true;anchor(performance.now());$('play').textContent='Ⅱ Pause';
+ raf=requestAnimationFrame(tick)
+};
 $('time').oninput=e=>seek(+e.target.value);$('restart').onclick=()=>seek(0);
 for(let id of ['pressure','force'])$(id).onclick=e=>seek(20*(e.offsetX-39)/($(id).clientWidth-39-14));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});

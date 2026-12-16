@@ -75,7 +75,7 @@ footer{margin-top:12px;padding:12px 16px}.timeline{position:relative;flex:1;min-
 <div class="legend">Accumulated gyro angles · Relative to log start</div></section></div>
 <footer><div class="row"><button id="play">▶ Play</button><button id="restart" aria-label="Restart recording">|◀</button><strong id="clock"></strong>
 <input type="range" min="0" step=".0001" id="time" aria-label="Log time">
-<select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="4" selected>4×</option><option value="16">16×</option><option value="60">60×</option></select>
+<select id="speed" aria-label="Playback speed"><option value="1" selected>1×</option><option value="4">4×</option><option value="16">16×</option><option value="60">60×</option></select>
 <button id="jump">Peak</button></div></footer>
 <p id="info">PTR Launch 1 uses the recorded UCI methalox flight. The parachute animation starts at the logged altitude peak. It illustrates deployment without claiming a measured opening time or canopy state. The attitude view follows the original OpenGL replay. Roll, pitch and yaw show accumulated gyro angles, which can drift beyond a full turn. They are not absolute compass bearings. Time starts at the first logged sample, before liftoff. Altitude uses the original analysis baseline of 669 m. The graph samples the 111 Hz log at about 10 Hz and retains the exact peak sample. Positions are relative to the first GPS fix. The lines connect recorded changes, including a gap of about 7.5 seconds before the last change. GPS stays fixed after 59.29 s, so the track ends there. The altitude record continues for the full 18 minutes.</p>
 </main><script>
@@ -111,7 +111,7 @@ function path(g,pts,color,width=1,dash=[],fill=false){
 function dot(g,x,y,r,c){g.beginPath();g.arc(x,y,r,0,2*PI);g.fillStyle=c;g.fill()}
 function text(g,s,x,y,c=mut,size=11,align='left'){g.font='600 '+size+'px Consolas, monospace';g.textAlign=align;g.fillStyle=c;g.fillText(s,x,y)}
 
-let t=48,az=.22,tilt=.48,feet=false,zoom=false,playing=false,raf=0,stamp=null;
+let t=48,az=.22,tilt=.48,feet=false,zoom=false,playing=false,raf=0;
 const unit=()=>feet?'ft':'m',convert=h=>feet?h/.3048:h;
 const height=h=>convert(h).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})+' '+unit();
 // Packed frames align with the recorded altitude timestamps. The original
@@ -240,15 +240,29 @@ function drawTrack(shown){
  text(g,fixes[shown-1][0].toFixed(2)+' s',end[0],end[1]-12,gold,11,'center');
  path(g,[[24,32],[24+b*16,32-a*16]],mint,2);text(g,'N',24+b*22,35-a*22,mint,10,'center')
 }
+let chartCache;
 function drawChart(alt){
  let [g,w,h]=context($('chart')),limit=zoom?90:duration,max=feet?10000:3000;
  let X=u=>52+u/limit*(w-76),Y=z=>h-38-(h-78)*z/max;
  for(let k=0;k<=4;k++){let y=Y(k*max/4);path(g,[[52,y],[w-24,y]],gridColor);text(g,k*max/4,44,y+4,mut,10,'right')}
  text(g,unit(),44,22,mut,11,'right');
  for(let k=0;k<=3;k++)text(g,Math.round(limit*k/3)+'s',X(limit*k/3),h-12,mut,10,'center');
- let line=[],active=[];
- for(const [u,v] of samples){if(u>limit)break;let p=[X(u),Y(convert(v))];line.push(p);if(u<=t)active.push(p)}
- path(g,line,trace,2);path(g,active,blue,2.3);
+ // Rasterize the unchanged log once per viewport, units and palette.
+ const key=[w,h,g.canvas.width,g.canvas.height,limit,feet,blue,trace].join('|');
+ if(chartCache?.key!==key){
+  const curve=new Path2D();
+  for(const [u,v] of samples){if(u>limit)break;curve.lineTo(X(u),Y(convert(v)))}
+  function layer(color,width){
+   const canvas=document.createElement('canvas');
+   canvas.width=g.canvas.width;canvas.height=g.canvas.height;
+   const ctx=canvas.getContext('2d');ctx.setTransform(g.getTransform());
+   ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke(curve);return canvas
+  }
+  chartCache={key,base:layer(trace,2),active:layer(blue,2.3)}
+ }
+ g.drawImage(chartCache.base,0,0,w,h);
+ g.save();g.beginPath();g.rect(0,0,X(t),h);g.clip();
+ g.drawImage(chartCache.active,0,0,w,h);g.restore();
  let x=X(t),y=Y(convert(alt));path(g,[[x,33],[x,h-32]],mint,1,[3,3]);dot(g,x,y,4,mint);
  let px=X(peak[0]),py=Y(convert(peak[1]));dot(g,px,py,4,gold);text(g,peak[0].toFixed(2)+' s',px,py-12,gold,11,'center')
 }
@@ -265,27 +279,40 @@ function render(){
  $('status').textContent=t>=lastFix?'Last update':shown===1?'Initial fix':'Recorded';
  $('status').style.color=t>=lastFix?gold:mint;
  $('gpsNote').textContent=t>=lastFix?'Track ends at 59.29 s · No later GPS changes':'Relative track · Dashed segments indicate gaps over 2 s';
- drawTrack(shown);drawChart(alt);drawAttitude(idx)
+ if($('track').clientWidth)drawTrack(shown);
+ if($('chart').clientWidth)drawChart(alt);
+ if($('attitude').clientWidth)drawAttitude(idx)
 }
-function pause(){playing=false;cancelAnimationFrame(raf);$('play').textContent='▶ Play'}
-function seek(u){pause();t=clamp(u,0,duration);render()}
-function tick(now){
+// Derive log time from the monotonic clock, independent of redraw frequency.
+let anchorTime=0, anchorMs=0, rate=1;
+function anchor(now){
+ anchorTime=t;anchorMs=now;rate=Number($('speed').value)
+}
+function advance(now){
+ t=anchorTime+Math.max(0,now-anchorMs)*rate/1000;
+ if(t>=duration){
+  t=duration;playing=false;$('play').textContent='▶ Play'
+ }
+}
+function pause(){
  if(!playing)return;
- // Anchor on the first animation frame. Its timestamp can predate the click.
- if(stamp===null)stamp=now;
- const elapsed=Math.max(0,now-stamp);
- stamp=Math.max(stamp,now);
- t=clamp(t+elapsed*.001*Number($('speed').value),0,duration);
- render();
- if(t>=duration)pause();
- else raf=requestAnimationFrame(tick)
+ advance(performance.now());
+ playing=false;cancelAnimationFrame(raf);$('play').textContent='▶ Play';render()
 }
+function seek(value){playing=false;cancelAnimationFrame(raf);$('play').textContent='▶ Play';t=clamp(value,0,duration);render()}
+function tick(){
+ if(!playing)return;
+ advance(performance.now());render();
+ if(playing)raf=requestAnimationFrame(tick)
+}
+$('speed').onchange=()=>{
+ if(!playing)return;
+ const now=performance.now();advance(now);anchor(now);render()
+};
 $('play').onclick=()=>{
  if(playing)return pause();
  if(t>=duration)t=0;
- playing=true;
- stamp=null;
- $('play').textContent='Ⅱ Pause';
+ playing=true;anchor(performance.now());$('play').textContent='Ⅱ Pause';
  raf=requestAnimationFrame(tick)
 };
 $('time').max=duration;$('time').oninput=e=>seek(+e.target.value);
