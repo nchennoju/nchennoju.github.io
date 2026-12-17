@@ -273,6 +273,9 @@
   var P = "img/Projects/";
   var PROJECTS = [
     // featured
+    { t: "PTZ Atlas", cat: "Software", date: "Dec 2026", img: "tools/ptz-atlas.jpg", feat: 1,
+      d: "Steer a virtual pan-tilt-zoom camera through a 3D loft. Scan the room, rotate the panoramic globe, label a visitor or follow a moving pet. All footage and detections are simulated.",
+      links: [["Open simulation", "tools/ptz-atlas.html"]] },
     { drawing: "signal", t: "Signal Lab", cat: "Software", date: "Dec 2026", img: "tools/signal-lab/preview.png", feat: 1,
       d: "How much noise can you remove without losing the signal? Compare five filters, zero a sensor over a chosen interval and inspect the residuals. Try the test bench or open a CSV in your browser.",
       links: [["Open Signal Lab", "tools/signal-lab.html"]] },
