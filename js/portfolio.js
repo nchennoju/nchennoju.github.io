@@ -273,7 +273,7 @@
   var P = "img/Projects/";
   var PROJECTS = [
     // featured
-    { t: "PTZ Atlas", cat: "Software", date: "Dec 2026", img: "tools/ptz-atlas.jpg", feat: 1,
+    { linkCard: true, t: "PTZ Atlas", cat: "Software", date: "Dec 2026", img: "tools/ptz-atlas.jpg", feat: 1,
       d: "Steer a virtual pan-tilt-zoom camera through a 3D loft. Scan the room, rotate the panoramic globe, label a visitor or follow a moving pet. All footage and detections are simulated.",
       links: [["Open simulation", "tools/ptz-atlas.html"]] },
     { drawing: "signal", t: "Signal Lab", cat: "Software", date: "Dec 2026", img: "tools/signal-lab/preview.png", feat: 1,
@@ -448,16 +448,19 @@
 
   function card(p) {
     var art = window.projectDrawing ? window.projectDrawing(p.drawing, PROJECTS.indexOf(p) + 1) : "";
+    var linked = p.linkCard && p.links && p.links.length === 1;
     var links = (p.links || []).map(function (l) {
+      if (linked) return '<span><i class="fa fa-play-circle-o"></i> ' + l[0] + '</span>';
       var ext = /^https?:/.test(l[1]);
       return '<a href="' + l[1] + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + '>' +
         '<i class="fa fa-' + (ext ? "external-link" : "play-circle-o") + '"></i> ' + l[0] + '</a>';
     }).join("");
-    return '<article class="proj reveal" tabindex="0" aria-label="' + p.t + '">' +
+    var start = linked ? '<a class="proj reveal" href="' + p.links[0][1] + '"' : '<article class="proj reveal" tabindex="0"';
+    return start + ' aria-label="' + p.t + '">' +
       '<div class="proj-img' + (art ? '' : ' original-only') + '"><span class="proj-cat">' + p.cat + '</span>' +
       art + '<img loading="lazy" src="' + p.img + '" alt="' + p.t + '" onerror="this.src=\'img/project-bg.png\'"></div>' +
       '<div class="proj-body"><h3>' + p.t + '</h3><div class="date">' + p.date + '</div>' +
-      '<p>' + p.d + '</p>' + (links ? '<div class="proj-links">' + links + '</div>' : '') + '</div></article>';
+      '<p>' + p.d + '</p>' + (links ? '<div class="proj-links">' + links + '</div>' : '') + '</div>' + (linked ? '</a>' : '</article>');
   }
   function render() {
     var list = filtered();
