@@ -780,6 +780,7 @@
       <div class="hero-cta">
         <a class="btn btn-primary" href="downloads/resume.pdf" download="Nitish_Resume" target="_blank"><i class="fa fa-download"></i> Résumé</a>
         <a class="btn btn-ghost" href="#projects"><i class="fa fa-rocket"></i> See my work</a>
+        <a class="btn btn-ghost" href="#data">Flight &amp; test replay ↓</a>
       </div>
     </div>
     <a href="#about" class="scroll-ind" aria-label="Scroll down"><i class="fa fa-angle-down"></i></a>
@@ -922,15 +923,15 @@
       </div>
       <div class="plot-card reveal d1">
         <div class="plot-panel active" id="panel-alt">
-          <iframe title="PTR Launch 1 recorded flight replay" loading="lazy" src="tools/methalox.html?embed"></iframe>
-          <div class="replay-note"><span>Recorded GPS, altitude and gyro data. The parachute is illustrative.</span>
-            <div><a href="tools/methalox.html">Full replay ↗</a><a href="launch_plot.html" target="_blank" rel="noopener">Flight data ↗</a></div>
+          <iframe title="PTR Launch 1 recorded flight replay" loading="lazy" src="tools/fusion.html?embed"></iframe>
+          <div class="replay-note"><span>Recorded flight · Pink shows a simulated 4 s preview when GPS is available.</span>
+            <div><a href="tools/fusion.html">Full fusion replay ↗</a><a href="launch_plot.html" target="_blank" rel="noopener">Flight data ↗</a></div>
           </div>
         </div>
         <div class="plot-panel" id="panel-thrust">
           <iframe title="VTF 2 pressure and thrust replay" data-src="tools/vtf2.html?embed"></iframe>
-          <div class="replay-note"><span>Each reading is relative to its own peak. Plume effects are illustrative.</span>
-            <div><a href="tools/vtf2.html">Full replay ↗</a><a href="vtf_plot.html" target="_blank" rel="noopener">Test data ↗</a></div>
+          <div class="replay-note"><span>Tank pressure in psig (assumed gauge) · Filtered thrust in lbf.</span>
+            <div><a href="tools/vtf2.html">Full replay + pair video ↗</a><a href="vtf_plot.html" target="_blank" rel="noopener">Test data ↗</a></div>
           </div>
         </div>
         <div class="plot-panel" id="panel-skills"><div class="plot-box" id="plot-skills"></div></div>

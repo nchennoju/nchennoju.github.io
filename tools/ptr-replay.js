@@ -299,7 +299,11 @@ function render(){
  $('attNote').textContent=weighted?'Gyro + optical rotation':'Gyro integration · Drift possible';
  syncVideo(active,j);
  const preview=forecast.update(i,shown,flag);
- drawTrack(shown,pos,preview);drawChart(alt,preview);drawAttitude(i);rotationChart()
+ // The compact player hides inactive canvases, which have no drawable area.
+ if($('track').clientWidth)drawTrack(shown,pos,preview);
+ if($('chart').clientWidth)drawChart(alt,preview);
+ if($('attitude').clientWidth)drawAttitude(i);
+ if($('rotation').clientWidth)rotationChart()
 }
 let anchorMs=0,anchorTime=0,rate=1;
 function anchor(){anchorMs=performance.now();anchorTime=t;rate=Number($('speed').value)}

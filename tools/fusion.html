@@ -102,6 +102,34 @@ footer .buttons{gap:5px;margin-top:6px}.transport{gap:6px}button,select{padding:
 .mcSetup .buttons{margin-top:8px;flex-wrap:wrap}
 #mcExplain{margin:10px 0 0;color:var(--mut);font-size:12px;line-height:1.5}
 @media(max-width:850px){#mcBody{grid-template-columns:1fr}.mcBar{gap:8px}.mcBar label{flex:1}#fitLabel{flex-basis:100%;order:5}.mcCloud{min-height:290px}.mcSetup{padding:14px}.mcBar input{width:90px}}
+</style><style>
+#views{display:none}
+.preview main{height:100dvh;display:flex;flex-direction:column;gap:9px;padding:10px}
+.preview :is(header,details,.lower,footer .buttons,.readouts>div:nth-child(3),.readouts>div:nth-child(4),#prediction){display:none}
+.preview :is(.sources,.readouts){display:grid;grid-template-columns:repeat(6,1fr);margin:0;padding:9px 0}
+.preview .readouts{grid-template-columns:repeat(4,1fr)}
+.preview .grid{display:grid;flex:1;min-height:0;grid-template-columns:1fr .9fr 1.15fr;gap:8px}
+.preview .grid section:last-child{display:none}
+.preview .grid section{grid-column:auto;min-height:0}
+.preview .grid :is(.film,.stage){min-height:0;aspect-ratio:auto;height:auto;flex:1}
+.preview footer{position:static;padding:9px;margin:0}
+.preview .legend{font-size:11px;padding:6px}
+.preview h2{padding:0 8px;letter-spacing:0;gap:6px}
+.preview h2 b{display:none}
+.preview :is(.sources,.readouts)>div{padding:0 9px}
+@media(max-width:950px){
+ .preview .grid section.selected{display:flex}
+ .preview #views{display:flex;gap:5px}
+ #views button{flex:1;padding:7px 2px}
+ .preview .grid{grid-template-columns:1fr}
+ .preview .grid section:not(.selected){display:none}
+ .preview .sources,.preview .readouts{grid-template-columns:repeat(3,1fr);row-gap:7px}
+ .preview .readouts>div:last-child{display:none}
+ .preview :is(.sources,.readouts)>div{padding:0 5px}
+ .preview small{font-size:9px;letter-spacing:0}
+ .preview .readouts strong{font-size:14px}
+ .preview .sources strong{font-size:11px}
+}
 </style></head>
 <body><main>
 <header><h1>PTR Launch 1 <span>/ Sensor fusion</span></h1>
@@ -120,6 +148,7 @@ footer .buttons{gap:5px;margin-top:6px}.transport{gap:6px}button,select{padding:
 <div><small>Gyroscope</small><strong id="gyro"></strong></div>
 <div><small>Video</small><strong id="film"></strong></div>
 <div><small>Optical rate</small><strong id="vision"></strong></div></div>
+<div id="views" role="group" aria-label="Flight view"><button>Path</button><button>Attitude</button><button>Camera</button><button>Altitude</button></div>
 <div class="grid">
 <section><h2><b>01</b> Flight path <button class="push active" id="oblique">3D</button><button id="top">Top down</button></h2>
 <div class="stage"><canvas id="track" aria-label="GPS fixes and barometric height"></canvas><span class="tip">Drag to orbit</span></div>
@@ -171,4 +200,25 @@ footer .buttons{gap:5px;margin-top:6px}.transport{gap:6px}button,select{padding:
 <p>Relative attitude starts at zero. We subtract the stationary pad bias from the recorded gyro rates and integrate them as body rotations. During overlap, camera rotation from tracked ground features contributes up to 25% of the longitudinal rate when it agrees with the gyro. Other axes use the gyro alone. Select Gyro only to compare. The estimate drifts and does not give an absolute compass heading. The parachute graphic illustrates the recorded altitude peak.</p>
 <p>Video timing is estimated from pad motion and gyro agreement, matched to avionics sample numbers on the original 111 Hz timeline. The silent web copy covers about 44 seconds. The camera cannot independently resolve metric altitude or horizontal location in this flight. Visual rates are omitted when tracking is weak.</p>
 <p>The pink rolling fit extends recent GPS and altitude trends from past samples. The Monte Carlo panel reuses the simulator’s 500 draws, horizontal wind offset, gust and along-track drift assumptions. The controls are hypothetical. They do not represent measured weather or calibrated prediction accuracy. The forecast requires three consecutive GPS changes no more than two seconds apart and a valid fix no older than one second. Height can continue independently. No landing point is inferred.</p></details></main>
-<script src="ptr-data.js"></script><script src="ptr-monte.js"></script><script src="ptr-replay.js?mc=1"></script></body></html>
+<script src="ptr-data.js"></script><script src="ptr-monte.js"></script><script src="ptr-replay.js?mc=2"></script><script>
+if(parent!==window && new URLSearchParams(location.search).has('embed')){
+ document.body.classList.add('preview');
+ const grid=document.querySelector('.grid');
+ const altitude=document.querySelector('.lower section');
+ grid.append(altitude);
+ const tabs=document.querySelectorAll('#views button');
+ function choose(i){
+  tabs.forEach((tab,k)=>{
+   tab.setAttribute('aria-pressed',i===k);
+   tab.classList.toggle('active',i===k);
+   grid.children[k].classList.toggle('selected',i===k);
+  });
+  requestAnimationFrame(render);
+ }
+ tabs.forEach((tab,i)=>tab.onclick=()=>choose(i));
+ choose(0);
+ window.addEventListener('message',e=>{
+  if(e.source===parent && e.data==='portfolio:pause')pause();
+ });
+}
+</script></body></html>
