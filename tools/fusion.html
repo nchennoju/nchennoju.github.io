@@ -84,6 +84,24 @@ footer .buttons{gap:5px;margin-top:6px}.transport{gap:6px}button,select{padding:
 #clock{font-size:12px}.buttons .push{margin:0}#compare .stage{min-height:156px}
 .film{height:auto;aspect-ratio:16/9}.tag{display:none}
 }
+#prediction{margin-top:12px}
+.mcBar,.mcSetup label,.mcBar label,.mcSetup h3,.mcReadings{display:flex;align-items:center;gap:9px}
+.mcBar{padding:9px 12px;gap:14px;flex-wrap:wrap;font-size:12px}
+#monte,#spread{color:#ff9cd3;border-color:#7a4c69}
+#monte[aria-expanded=true]{background:#ff9cd3;color:#231124}
+#fitLabel{color:#ffc2e3;margin-right:auto}
+.mcBar input,.mcSetup input{accent-color:#ff99d4;min-width:0}
+.mcBar output,.mcSetup output{font:600 13px var(--mono);color:var(--a);min-width:42px}
+#mcBody{display:grid;grid-template-columns:1.1fr 1fr;border-top:1px solid var(--line)}
+.mcCloud{position:relative;min-height:310px}
+.mcSetup{padding:15px 20px 10px}.mcSetup h3{margin:0 0 12px;justify-content:space-between;font-size:15px}
+.mcReadings{margin-bottom:12px;justify-content:space-between}
+.mcReadings strong{display:block;font:600 16px var(--mono);color:var(--b);margin-top:3px}
+.mcSetup label{font-size:13px;color:#c6d6e6;min-height:28px}
+.mcSetup input[type=range]{flex:1}.mcSetup output{min-width:72px;text-align:right}
+.mcSetup .buttons{margin-top:8px;flex-wrap:wrap}
+#mcExplain{margin:10px 0 0;color:var(--mut);font-size:12px;line-height:1.5}
+@media(max-width:850px){#mcBody{grid-template-columns:1fr}.mcBar{gap:8px}.mcBar label{flex:1}#fitLabel{flex-basis:100%;order:5}.mcCloud{min-height:290px}.mcSetup{padding:14px}.mcBar input{width:90px}}
 </style></head>
 <body><main>
 <header><h1>PTR Launch 1 <span>/ Sensor fusion</span></h1>
@@ -114,6 +132,27 @@ footer .buttons{gap:5px;margin-top:6px}.transport{gap:6px}button,select{padding:
 <div class="film"><video id="video" playsinline muted preload="metadata" src="ptr-camera.mp4" aria-label="Rocket-mounted camera, synchronized to avionics"></video>
 <div id="slate" hidden><strong id="reason"></strong><p id="message"></p><button id="watch">Replay camera</button></div></div>
 <div class="legend" id="cameraNote"></div></section></div>
+<section id="prediction">
+<div class="mcBar">
+<button type="button" id="monte" aria-controls="mcBody" aria-expanded="false">Monte Carlo ＋</button>
+<span id="fitLabel">Rolling fit</span>
+<label>History <select id="historySec"><option>3</option><option selected>5</option><option>10</option><option>15</option><option>24</option></select> s</label>
+<label>Preview <input id="ahead" type="range" min="0" max="24" step=".5" value="4"><output id="horizon"></output></label>
+<button type="button" id="spread" title="Inspect simulated horizontal spread"></button>
+<button type="button" id="example">Example at 40 s</button>
+</div>
+<div id="mcBody" hidden>
+<div class="mcCloud"><canvas id="endpoints" aria-label="500 simulated horizontal offsets from the rolling estimate"></canvas></div>
+<div class="mcSetup">
+<h3>Simulated spread <small>500 trials</small></h3>
+<div class="mcReadings"><div><small>Preview time</small><strong id="futureTime"></strong></div><div><small>Height trend</small><strong id="futureZ"></strong></div><div><small>GPS samples</small><strong id="historyN"></strong></div></div>
+<label>Wind σ <input type="range" min="0" max="3" step=".1" value=".7" id="bias"><output id="biasOut"></output></label>
+<label>Gust σ <input type="range" min="0" max="5" step=".1" value="1.8" id="gust"><output id="gustOut"></output></label>
+<label>Drift σ <input type="range" min="0" max="15" step="1" value="5" id="drift"><output id="driftOut"></output></label>
+<div class="buttons"><label><input type="checkbox" id="gusts" checked> Gusts</label><button id="reroll">New draw</button><button id="restore">Defaults</button></div>
+<p id="mcExplain"></p>
+</div>
+</div></section>
 <div class="lower">
 <section><h2>Relative altitude <button class="push" id="zoom">First 90 s</button><button id="unit">Show ft</button></h2>
 <div class="stage"><canvas id="chart" aria-label="Altitude timeline, click to seek"></canvas></div>
@@ -131,5 +170,5 @@ footer .buttons{gap:5px;margin-top:6px}.transport{gap:6px}button,select{padding:
 <p>GPS provides horizontal position relative to the first fix. Short intervals between valid changes are interpolated for this historical replay. Gold marks the last reported point. A dashed line connects observations across a gap without claiming a measured path. East and north are unavailable once valid fixes stop. The barometer provides height above the original 669 m reference throughout the log.</p>
 <p>Relative attitude starts at zero. We subtract the stationary pad bias from the recorded gyro rates and integrate them as body rotations. During overlap, camera rotation from tracked ground features contributes up to 25% of the longitudinal rate when it agrees with the gyro. Other axes use the gyro alone. Select Gyro only to compare. The estimate drifts and does not give an absolute compass heading. The parachute graphic illustrates the recorded altitude peak.</p>
 <p>Video timing is estimated from pad motion and gyro agreement, matched to avionics sample numbers on the original 111 Hz timeline. The silent web copy covers about 44 seconds. The camera cannot independently resolve metric altitude or horizontal location in this flight. Visual rates are omitted when tracking is weak.</p>
-</details></main>
-<script src="ptr-data.js"></script><script src="ptr-replay.js"></script></body></html>
+<p>The pink rolling fit extends recent GPS and altitude trends from past samples. The Monte Carlo panel reuses the simulator’s 500 draws, horizontal wind offset, gust and along-track drift assumptions. The controls are hypothetical. They do not represent measured weather or calibrated prediction accuracy. The forecast requires three consecutive GPS changes no more than two seconds apart and a valid fix no older than one second. Height can continue independently. No landing point is inferred.</p></details></main>
+<script src="ptr-data.js"></script><script src="ptr-monte.js"></script><script src="ptr-replay.js?mc=1"></script></body></html>

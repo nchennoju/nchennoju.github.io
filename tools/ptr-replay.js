@@ -128,11 +128,12 @@ function sampleIndex(){
  while(lo+1<hi){let m=(lo+hi)>>1;if(samples[m][0]<=t)lo=m;else hi=m}
  return lo
 }
-function drawTrack(shown,pos){
+function drawTrack(shown,pos,preview){
  let [g,w,h]=context($('track')),a=Math.cos(az),b=Math.sin(az),s=Math.sin(tilt),c=Math.cos(tilt);
  function rotate([x,y,z]){x+=925;y+=550;return [a*x+b*y,(b*x-a*y)*s-z*c]}
  const points=fixes.map(([u,x,y,z])=>[x,y,z]),corners=[[-2100,-1400,0],[300,-1400,0],[300,300,0],[-2100,300,0]];
- const all=points.concat(corners).map(rotate),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
+ const extra=preview.mc?preview.mc.contours.flatMap(([ring])=>ring.map(([dx,dy])=>[preview.mc.x+dx,preview.mc.y+dy,preview.mc.z])):[];
+ const all=points.concat(corners,preview.fit,extra).map(rotate),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
  const left=Math.min(...xs),right=Math.max(...xs),up=Math.min(...ys),bottom=Math.max(...ys);
  const scale=Math.min((w-82)/(right-left),(h-82)/(bottom-up));
  function project(p){let [x,y]=rotate(p);return [w/2+(x-(left+right)/2)*scale,h/2+(y-(up+bottom)/2)*scale]}
@@ -150,19 +151,22 @@ function drawTrack(shown,pos){
   path(g,[end,cur],mint,2,[3,3]);
   dot(g,...cur,7,'#55ebcd42');dot(g,...cur,4,mint)
  }
+ forecast.draw(g,project,preview);
  let [x,y]=project(points[0]);text(g,'START',x,y+19,mint,10,'center');
  text(g,fixes[shown-1][0].toFixed(2)+' s',end[0],end[1]-12,gold,11,'center');
  path(g,[[24,32],[24+b*16,32-a*16]],mint,2);text(g,'N',24+b*22,35-a*22,mint,10,'center')
 }
 let chartCache;
-function drawChart(alt){
- let [g,w,h]=context($('chart')),limit=zoom?90:duration,max=feet?10000:3000;
+function drawChart(alt,preview){
+ let [g,w,h]=context($('chart')),limit=zoom?90:duration;
+ const step=feet?2000:1000;
+ const max=Math.max(feet?10000:3000,Math.ceil(convert(preview.z??0)/step)*step);
  let X=u=>52+u/limit*(w-76),Y=z=>h-38-(h-78)*z/max;
  for(let k=0;k<=4;k++){let y=Y(k*max/4);path(g,[[52,y],[w-24,y]],gridColor);text(g,k*max/4,44,y+4,mut,10,'right')}
  text(g,unit(),44,22,mut,11,'right');
  for(let k=0;k<=3;k++)text(g,Math.round(limit*k/3)+'s',X(limit*k/3),h-12,mut,10,'center');
  // Rasterize the unchanged log once per viewport, units and palette.
- const key=[w,h,g.canvas.width,g.canvas.height,limit,feet,blue,trace].join('|');
+ const key=[w,h,g.canvas.width,g.canvas.height,limit,feet,max,blue,trace].join('|');
  if(chartCache?.key!==key){
   const curve=new Path2D();
   for(const [u,v] of samples){if(u>limit)break;curve.lineTo(X(u),Y(convert(v)))}
@@ -179,6 +183,11 @@ function drawChart(alt){
  g.save();g.beginPath();g.rect(0,0,X(t),h);g.clip();
  g.drawImage(chartCache.active,0,0,w,h);g.restore();
  let x=X(t),y=Y(convert(alt));path(g,[[x,33],[x,h-32]],mint,1,[3,3]);dot(g,x,y,4,mint);
+ if(preview.z!==null){
+  g.save();g.beginPath();g.rect(52,32,w-76,h-66);g.clip();
+  path(g,[[x,y],[X(preview.end),Y(convert(preview.z))]],'#ff91cd',2.4,[4,3]);
+  dot(g,X(preview.end),Y(convert(preview.z)),3,'#ff91cd');g.restore()
+ }
  let px=X(peak[0]),py=Y(convert(peak[1]));dot(g,px,py,4,gold);text(g,peak[0].toFixed(2)+' s',px,py-12,gold,11,'center')
 }
 
@@ -289,7 +298,8 @@ function render(){
  $('rateValue').textContent=optical?obs[2].toFixed(1)+' °/s':'No optical rate';
  $('attNote').textContent=weighted?'Gyro + optical rotation':'Gyro integration · Drift possible';
  syncVideo(active,j);
- drawTrack(shown,pos);drawChart(alt);drawAttitude(i);rotationChart()
+ const preview=forecast.update(i,shown,flag);
+ drawTrack(shown,pos,preview);drawChart(alt,preview);drawAttitude(i);rotationChart()
 }
 let anchorMs=0,anchorTime=0,rate=1;
 function anchor(){anchorMs=performance.now();anchorTime=t;rate=Number($('speed').value)}
@@ -328,5 +338,6 @@ video.addEventListener('error',()=>{failed=true;render()});
 for(const event of ['loadedmetadata','loadeddata','seeked','canplay']){
  video.addEventListener(event,()=>{if(!playing)render()})
 }
+const forecast=makeForecast();forecast.init();
 failed=!!video.error;
 new ResizeObserver(render).observe($('track'));window.addEventListener('resize',render);render();
