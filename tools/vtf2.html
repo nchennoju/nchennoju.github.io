@@ -78,14 +78,35 @@ body:has(#diagram.expanded){overflow:hidden}
 @media(min-width:901px){.dashboard{height:clamp(525px,calc(100dvh - 380px),780px)}}
 @media(max-width:900px){.dashboard{grid-template-columns:1fr}.plots section{height:260px}#panel{flex:auto}.stats{grid-template-columns:repeat(3,1fr);gap:12px 0}footer .row{flex-wrap:wrap}#time{order:6;flex-basis:100%}}
 @media(max-width:540px){.stats strong{font-size:15px}.stats span{font-size:10px}.stats small{letter-spacing:0}.key{gap:9px;font-size:11px}.transport{gap:5px}#clock{min-width:64px}footer button{padding:6px}#play{min-width:71px}}
-.footnote{font-size:13px;color:#b7cbdc;line-height:1.6;margin-top:14px;max-width:920px}</style><link rel="stylesheet" href="embed.css"></head><body><main>
+.footnote{font-size:13px;color:#b7cbdc;line-height:1.6;margin-top:14px;max-width:920px}</style><link rel="stylesheet" href="embed.css"><style>
+#diagram [hidden]{display:none!important}
+#diagram h2{display:flex;align-items:center;gap:6px}
+#diagram h2 button{padding:6px 8px;font-size:12px}
+#diagram button[aria-pressed=true]{color:var(--a);border-color:var(--a)}
+#cameraView{display:flex;flex:1;min-height:0;flex-direction:column}
+#screen{position:relative;flex:1;min-height:0;background:#050a10;display:grid;place-items:center}
+#fireVideo{position:absolute;width:100%;height:100%;inset:0;object-fit:contain}
+#cameraStatus{padding:16px;text-align:center;color:#d6e6f3;font:14px/1.6 system-ui}
+#filmInfo{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 12px;color:var(--mut);font:12px/1.4 system-ui}
+#sound{white-space:nowrap}
+@media(max-width:900px){main:not(.compact) #screen{aspect-ratio:1.897;flex:auto}}
+@media(max-width:420px){#diagram h2 b{display:none}}
+</style></head><body><main>
 <nav class="toolnav" aria-label="Mission Control"><a href="../index.html#tools">← Projects / Tools</a><a href="methalox.html">PTR Launch 1</a><a href="flight-sim.html">Simulator</a><a aria-current="page" href="vtf2.html">VTF 2</a></nav>
 <header><h1>VERTICAL TEST FIRE 02</h1><span class="tag">RECORDED TEST</span><span class="meta push">UCI Rocket Project · Mission Control</span></header>
 <div class="stats" id="stats"></div>
 <div class="dashboard">
-<section id="diagram"><h2><b>01</b> Test diagram
+<section id="diagram"><h2><b>01</b>
+<button id="showCamera" aria-pressed="true">Camera</button>
+<button id="showDiagram" aria-pressed="false">Diagram</button>
 <button class="diagram-link" id="expand" aria-expanded="false" aria-controls="panel">Expand</button></h2>
-<div id="panel">
+<div id="cameraView">
+<div id="screen">
+<video id="fireVideo" playsinline muted preload="auto" src="vtf-camera.mp4" aria-label="Recorded static fire aligned to ignition"></video>
+<div id="cameraStatus" hidden></div></div>
+<div id="filmInfo"><span id="cameraTime"></span><button id="sound" aria-pressed="false">Sound off</button></div>
+</div>
+<div id="panel" hidden>
 <svg viewBox="0 0 1122 1580" role="img" aria-label="VTF 2 test illustration">
  <defs>
   <filter id="flatPalette" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feFlood flood-color="#101d2b" result="base"/>
@@ -157,7 +178,7 @@ body:has(#diagram.expanded){overflow:hidden}
 <section><h2><b>02</b> Pressure <small class="push">psig</small></h2><div class="stage"><canvas id="pressure" aria-label="Pressure readings over 20 seconds"></canvas></div><div class="key" id="pk"></div></section>
 <section><h2><b>03</b> Thrust <small class="push">lbf</small></h2><div class="stage"><canvas id="force" aria-label="Filtered thrust over 20 seconds"></canvas></div><div class="key" id="fk"></div></section>
 </div></div>
-<details id="pair"><summary>Pair a local test video</summary>
+<details id="pair"><summary>Compare another local recording</summary>
 <p>Choose the original real-time VTF 2 recording. Pause on first ignition, then align it with the thrust rise at 0.254 s. The file stays on this device.</p>
 <input id="clipFile" type="file" accept="video/*" aria-label="Test recording">
 <video id="clip" playsinline muted controls hidden></video>
@@ -168,7 +189,7 @@ body:has(#diagram.expanded){overflow:hidden}
 <input type="range" min="0" max="20" step=".02" id="time" aria-label="Time within recording">
 <select id="speed" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
 <label><input type="checkbox" id="loop">Loop</label></div></footer>
-<div class="footnote">The archive labels pressure in psi. Gauge reference (psig) is assumed from the near-zero prefire injector readings. Filtered thrust ends at 19.96 s. The white plume illustrates a possible purge after the burn. Gas identity and fuel status were not measured by these channels. Select either chart to move the shared cursor.</div>
+<div class="footnote">The first flash at 2.96 s in the video is aligned to the 0.254 s ignition cue. Timing is approximate. The archive labels pressure in psi. Gauge reference (psig) is assumed from the near-zero prefire injector readings. Filtered thrust ends at 19.96 s. The white plume illustrates a possible purge after the burn. Gas identity and fuel status were not measured by these channels. Select either chart to move the shared cursor.</div>
 </main>
 <script src="vtf-samples.js"></script>
 <script>
@@ -212,7 +233,7 @@ refreshPalette();
 const names=['Fuel','Oxidizer','Pressurant','Thrust'];
 // Both published series span 0..20 seconds including both endpoints.
 const duration=20, samplePeriod=duration/(pressure.length-1);
-let t=6,playing=false,raf=0;
+let t=0,playing=false,raf=0;
 $('stats').innerHTML=['Log time',...names].map((n,i)=>'<div><small>'+n+'</small><strong id="s'+i+'"></strong></div>').join('');
 names.forEach((name,i)=>{
  const label=document.createElement('label');
@@ -276,6 +297,7 @@ function animateDiagram(idx){
  }
 }
 function render(){
+ syncCamera();
  syncClip();
  const idx=Math.min(pressure.length-1,Math.floor(t/samplePeriod+1e-9));
  $('time').value=t;
@@ -284,10 +306,48 @@ function render(){
   $('s'+(k+1)).textContent=v==null?'—':v.toFixed(1)+' '+(k===3?'lbf':'psig');
   $('s'+(k+1)).style.color=colors[k];
  });
- if($('diagram').clientWidth)animateDiagram(idx);
+ if($('panel').clientWidth)animateDiagram(idx);
  if($('pressure').clientWidth)graph('pressure',idx);
  if($('force').clientWidth)graph('force',idx)
 }
+// Align the first visible flash with the archived burn cue, preserving real time.
+const film=$('fireVideo'),cameraOffset=2.96-burnStart;
+let requesting=false;
+function showCamera(on){
+ $('panel').hidden=on;
+ $('cameraView').hidden=!on;
+ $('showCamera').setAttribute('aria-pressed',String(on));
+ $('showDiagram').setAttribute('aria-pressed',String(!on));
+ render()
+}
+$('showCamera').onclick=()=>showCamera(true);
+$('showDiagram').onclick=()=>showCamera(false);
+$('sound').onclick=()=>{
+ film.muted=!film.muted;
+ $('sound').textContent=film.muted?'Sound off':'Sound on';
+ $('sound').setAttribute('aria-pressed',String(!film.muted));
+};
+function syncCamera(){
+ const pos=t+cameraOffset;
+ const ended=pos>=film.duration;
+ const status=film.error?'Camera unavailable':ended?'Camera recording ended':!film.readyState?'Loading recording…':'';
+ $('cameraStatus').hidden=!status;
+ $('cameraStatus').textContent=status+(status&&film.readyState?' · Telemetry '+(t>=duration?'complete':'continues'):'');
+ $('cameraTime').textContent=ended?'End of footage':('Video '+pos.toFixed(2)+' s · Approx. sync');
+ film.hidden=!!status;
+ if(status||$('cameraView').hidden||!$('diagram').clientWidth){film.pause();return}
+ film.playbackRate=+$('speed').value;
+ if(Math.abs(film.currentTime-pos)>(playing ? .12 : .005))film.currentTime=pos;
+ if(!playing){film.pause();return}
+ if(film.paused&&!requesting){
+  requesting=true;
+  film.play().catch(err=>{
+   if(err.name==='NotAllowedError'&&!film.muted)$('sound').click()
+  }).finally(()=>{requesting=false})
+ }
+}
+film.onloadedmetadata=film.onerror=syncCamera;
+new ResizeObserver(syncCamera).observe($('diagram'));
 const clip=$('clip');
 let clipURL=null,offset=null;
 function clearClip(){
@@ -364,4 +424,4 @@ for(let id of ['pressure','force'])$(id).onclick=e=>seek(20*(e.offsetX-39)/($(id
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&e.target===document.body){e.preventDefault();$('play').click()}});
 new ResizeObserver(render).observe($('pressure'));window.addEventListener('resize',render);render()
-</script><script src="embed.js"></script></body></html>
+</script><script src="embed.js?camera=1"></script></body></html>

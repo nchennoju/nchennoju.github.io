@@ -27,7 +27,7 @@
   const flight = document.querySelector('.replay');
   const group = flight || document.querySelector('.dashboard');
   const panes = Array.from(group.querySelectorAll('section'));
-  const labels = flight ? ['GPS track','Altitude','Attitude'] : ['Diagram','Pressure','Thrust'];
+  const labels = flight ? ['GPS track','Altitude','Attitude'] : ['Test view','Pressure','Thrust'];
   const switcher = document.createElement('div');
   switcher.className = 'view-switch';
   switcher.setAttribute('role','group');
