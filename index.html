@@ -389,6 +389,8 @@
   .plot-panel.active{display:block}
   .plot-panel iframe{display:block;border:0;width:100%;height:clamp(540px,66vh,700px);background:var(--bg-2)}
   .plot-box{width:100%;height:440px}
+  #panel-thrust iframe{height:clamp(700px,83vh,880px)}
+  @media(max-width:810px){#panel-thrust iframe{height:1160px}}
   .replay-note{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;justify-content:space-between;color:var(--text-dim);font-size:.85rem;padding:.85rem 1.2rem}
   .replay-note div{display:flex;gap:1.25rem}
   .replay-note a{color:var(--accent);font-weight:600}
@@ -929,7 +931,7 @@
           </div>
         </div>
         <div class="plot-panel" id="panel-thrust">
-          <iframe title="VTF 2 pressure and thrust replay" data-src="tools/vtf2.html?embed&camera=1"></iframe>
+          <iframe title="VTF 2 pressure and thrust replay" data-src="tools/vtf2.html?embed&amp;layout=2"></iframe>
           <div class="replay-note"><span>Video aligned by ignition (approx.) · Pressure in psig (assumed gauge) · Thrust in lbf.</span>
             <div><a href="tools/vtf2.html">Full test replay ↗</a><a href="vtf_plot.html" target="_blank" rel="noopener">Test data ↗</a></div>
           </div>

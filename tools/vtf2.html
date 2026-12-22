@@ -91,6 +91,26 @@ body:has(#diagram.expanded){overflow:hidden}
 #sound{white-space:nowrap}
 @media(max-width:900px){main:not(.compact) #screen{aspect-ratio:1.897;flex:auto}}
 @media(max-width:420px){#diagram h2 b{display:none}}
+</style><style>
+main.combined .dashboard{display:grid;grid-template-columns:minmax(0,41fr) minmax(0,59fr)}
+main.combined .plots{display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1.15fr)}
+main.compact.combined .dashboard section{display:flex;min-height:0}
+main.combined .view-switch,main.combined [hidden]{display:none!important}
+.combined #cameraTime{margin-left:auto;color:var(--mut);font:11px system-ui;letter-spacing:0;text-transform:none}
+.combined #screen{aspect-ratio:auto!important;flex:1!important}
+.combined .key{gap:6px 12px}
+.combined #panel{max-height:none;aspect-ratio:auto;flex:1}
+@media(max-width:740px){
+ main.combined.compact{display:grid;grid-template-rows:auto minmax(0,1fr) minmax(0,1fr) auto minmax(0,1.4fr)}
+ main.combined .dashboard,main.combined .plots{display:contents}
+ main.combined #diagram{grid-row:5}
+ main.combined footer{grid-row:4}
+ main.combined .key{font-size:11px;gap:4px 8px;padding:6px}
+ main.combined .key input{margin:0}
+ main.combined h2{height:36px;font-size:11px;letter-spacing:0}
+ main.combined #cameraTime{font-size:10px}
+ main.combined #diagram.expanded{grid-row:auto;height:min(70vh,620px);top:50%;transform:translateY(-50%)}
+}
 </style></head><body><main>
 <nav class="toolnav" aria-label="Mission Control"><a href="../index.html#tools">← Projects / Tools</a><a href="methalox.html">PTR Launch 1</a><a href="flight-sim.html">Simulator</a><a aria-current="page" href="vtf2.html">VTF 2</a></nav>
 <header><h1>VERTICAL TEST FIRE 02</h1><span class="tag">RECORDED TEST</span><span class="meta push">UCI Rocket Project · Mission Control</span></header>
@@ -231,7 +251,11 @@ function refreshPalette(){
 }
 refreshPalette();
 const names=['Fuel','Oxidizer','Pressurant','Thrust'];
-// Both published series span 0..20 seconds including both endpoints.
+// The embedded dashboard overlays thrust on a separate right-hand scale.
+const combined=window.parent!==window && new URLSearchParams(location.search).has('embed');
+function graphBounds(width){
+ return {left:39,right:width-(combined?39:14)}
+}
 const duration=20, samplePeriod=duration/(pressure.length-1);
 let t=0,playing=false,raf=0;
 $('stats').innerHTML=['Log time',...names].map((n,i)=>'<div><small>'+n+'</small><strong id="s'+i+'"></strong></div>').join('');
@@ -243,19 +267,21 @@ names.forEach((name,i)=>{
  $('trace'+i).onchange=render
 });
 function graph(id,idx){
- const [g,w,h]=context($(id)),pt=id==='pressure',left=39,right=w-14,base=h-26;
+ const [g,w,h]=context($(id)),pt=id==='pressure',{left,right}=graphBounds(w),base=h-26;
  const limit=pt?3000:1000;
  const X=u=>left+u/20*(right-left),Y=v=>base-v*(base-12)/limit;
  for(let j=0;j<=limit;j+=limit/5){
   path(g,[[left,Y(j)],[right,Y(j)]],gridColor);
-  text(g,j,left-7,Y(j)+3,mut,10,'right')
+  text(g,j,left-7,Y(j)+3,mut,10,'right');
+  if(combined)text(g,j/3,right+7,Y(j)+3,colors[3],10)
  }
  for(let u=0;u<=20;u+=5){text(g,u+'s',X(u),h-7,mut,10,'center');path(g,[[X(u),12],[X(u),base]],gridColor)}
- for(let k of pt?[0,1,2]:[3]){
+ for(let k of combined?[0,1,2,3]:pt?[0,1,2]:[3]){
   if(!$('trace'+k).checked)continue;
-  const values=pt?pressure.map(r=>r[k]):load;
-  path(g,values.map((v,j)=>[X(j*samplePeriod),Y(v)]),colors[k],1.8,k===1?[5,3]:[]);
-  if(idx<values.length)dot(g,X(t),Y(values[idx]),3.5,colors[k])
+  const values=k===3?load:pressure.map(r=>r[k]);
+  const scale=combined&&k===3?v=>Y(v*3):Y;
+  path(g,values.map((v,j)=>[X(j*samplePeriod),scale(v)]),colors[k],1.8,k===1?[5,3]:[]);
+  if(idx<values.length)dot(g,X(t),scale(values[idx]),3.5,colors[k])
  }
  path(g,[[X(t),8],[X(t),base]],cursorColor,1.2,[3,3]);
 }
@@ -335,7 +361,7 @@ function syncCamera(){
  $('cameraStatus').textContent=status+(status&&film.readyState?' · Telemetry '+(t>=duration?'complete':'continues'):'');
  $('cameraTime').textContent=ended?'End of footage':('Video '+pos.toFixed(2)+' s · Approx. sync');
  film.hidden=!!status;
- if(status||$('cameraView').hidden||!$('diagram').clientWidth){film.pause();return}
+ if(status||!$('cameraView').clientWidth){film.pause();return}
  film.playbackRate=+$('speed').value;
  if(Math.abs(film.currentTime-pos)>(playing ? .12 : .005))film.currentTime=pos;
  if(!playing){film.pause();return}
@@ -420,8 +446,31 @@ $('play').onclick=()=>{
  raf=requestAnimationFrame(tick)
 };
 $('time').oninput=e=>seek(+e.target.value);$('restart').onclick=()=>seek(0);
-for(let id of ['pressure','force'])$(id).onclick=e=>seek(20*(e.offsetX-39)/($(id).clientWidth-39-14));
+for(let id of ['pressure','force'])$(id).onclick=e=>{
+ const {left,right}=graphBounds($(id).clientWidth);
+ seek(duration*(e.offsetX-left)/(right-left));
+};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&e.target===document.body){e.preventDefault();$('play').click()}});
+if(combined){
+ const main=document.querySelector('main');
+ main.classList.add('combined');
+ $('panel').hidden=false;
+ $('showCamera').replaceWith('Test diagram');
+ $('showDiagram').remove();
+ const plot=$('pressure').closest('section');
+ plot.querySelector('h2').innerHTML='<b>02</b> Pressure · psig <span class="push" style="color:var(--y)">Thrust · lbf</span>';
+ $('pressure').setAttribute('aria-label','Tank pressure in psig on left and filtered thrust in lbf on right over 20 seconds');
+ $('pk').append($('trace3').parentElement);
+ const camera=$('force').closest('section');
+ camera.id='recording';
+ const title=camera.querySelector('h2');
+ title.innerHTML='<b>03</b> Camera';
+ title.append($('cameraTime'),$('sound'));
+ camera.append($('cameraView'));
+ $('filmInfo').remove();
+ camera.querySelector('.stage').hidden=true;
+ $('fk').remove();
+}
 new ResizeObserver(render).observe($('pressure'));window.addEventListener('resize',render);render()
 </script><script src="embed.js?camera=1"></script></body></html>
