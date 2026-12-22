@@ -960,7 +960,8 @@
         <div>
           <h3 id="tools-title">Tools</h3>
           <h4>Mission Control</h4>
-          <p>Explore two UCI Rocket Project recordings. Explore the GPS track and attitude from PTR Launch 1 or scrub through 20 seconds of tank pressure and thrust from our second vertical test fire. You can also try a simulated flight.</p>
+          <a href="MyWebsite2/blog.html#mission-control" style="color:var(--accent)">Read the development story ↗</a>
+          <p>Explore two UCI Rocket Project recordings. Follow the GPS track and attitude from PTR Launch 1 or scrub through 20 seconds of tank pressure and thrust from our second vertical test fire. You can also try a simulated flight.</p>
           <div class="actions">
             <a class="btn btn-primary" href="tools/methalox.html">Replay PTR Launch 1</a>
             <a class="btn btn-ghost" href="tools/vtf2.html">Replay VTF 2</a>
@@ -981,10 +982,12 @@
       <div class="section-head">
         <span class="kicker">Blog</span>
         <h2 id="blog-title">Field notes</h2>
-        <p>Short reads from the projects above.</p>
+        <p>Engineering stories and experiments from my workbench.</p>
+        <a class="btn btn-ghost" style="margin-top:1.2rem" href="MyWebsite2/blog.html">All field notes ↗</a>
       </div>
       <div>
         <!-- Keep the newest entry first for the terminal's latest command. -->
+        <div id="latest-note" style="display:contents"></div>
         <details id="note-filter-lag">
           <summary><span>Signal Lab</span>What did the filter take away?</summary>
           <article>
@@ -1044,6 +1047,8 @@
   <button class="back-top" id="backTop" aria-label="Back to top"><i class="fa fa-chevron-up"></i></button>
 
   <script src="js/project-drawings.js" defer></script>
+  <script src="MyWebsite2/posts.js" defer></script>
+  <script src="MyWebsite2/latest.js" defer></script>
   <script src="js/portfolio.js" defer></script>
 </body>
 </html>

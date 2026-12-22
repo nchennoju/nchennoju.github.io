@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../img/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="notes.css">
+<script src="posts.js"></script><script src="notes.js"></script>
+<meta name="robots" content="noindex,nofollow">
+<title>Write a field note — Nitish Chennoju</title>
+<style>
+main{width:min(1440px,94%);display:grid;grid-template-columns:minmax(350px,.85fr) minmax(0,1.4fr);gap:5%;padding:36px 0}
+label{display:block;font-size:.9rem;margin:.7rem 0}
+form input,textarea,select{display:block;width:100%;margin-top:4px;color:var(--text)}
+textarea{resize:vertical;line-height:1.55}
+.actions{gap:.7rem;flex-wrap:wrap}.actions label{flex:1;min-width:130px;margin:0}
+#body{min-height:290px;font:15px/1.55 Consolas,monospace}
+#save{background:var(--accent);color:var(--bg);font-weight:bold}
+article{padding:0;width:100%}
+article h1{font-size:clamp(2rem,4vw,3.7rem)}
+#status{color:var(--accent);font-size:.9rem}
+small{color:var(--muted)}
+@media(max-width:850px){main{display:block}article{margin-top:40px}}
+</style>
+<script src="write.js" defer></script></head><body>
+<header><nav><a class="brand" href="blog.html">NC</a><a href="#preview">Preview</a><a href="blog.html">Field notes</a><button id="theme" aria-label="Switch color theme">◐</button></nav></header>
+<main>
+<form id="editor">
+<div class="tag">Local editor</div>
+<label>Post<select id="choose"><option value="">New field note</option></select></label>
+<label>Title<input id="title" required maxlength="140" placeholder="What did you build?"></label>
+<div class="actions"><label>Topic<input id="category" required maxlength="32" value="Engineering"></label><label>Date<input type="date" id="date" required></label></div>
+<label>Homepage summary<textarea id="summary" rows="2" maxlength="320" required></textarea></label>
+<label>Cover image · optional<input id="image" placeholder="blogImg/my-photo.jpg or an HTTPS URL"></label>
+<label>Image description<input id="alt" maxlength="200"></label>
+<label>Story<textarea id="body" placeholder="Start writing…" required></textarea></label>
+<small>Leave a blank line between paragraphs. Use ## Heading, **bold**, - list items, [link](https://example.com) or ![description](blogImg/photo.jpg).</small>
+<p class="actions"><button id="save">Save to posts.js</button><button type="button" id="download">Download posts.js</button></p>
+<div role="status" id="status"></div>
+<p><small>Select <b>MyWebsite2/posts.js</b> when prompted. Saving updates your local blog and homepage. Publish by committing and pushing the file and any new images.</small></p>
+</form><article id="preview"></article>
+</main></body></html>
