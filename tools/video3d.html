@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video3D · Indoor and outdoor mapping | Nitish Chennoju</title>
+<meta name="description" content="Explore how Nitish Chennoju's Video3D turns a GoPro and iPhone recording into one indoor and outdoor 3D walkthrough.">
+<link rel="stylesheet" href="video3d.css">
+<script defer src="video3d.js"></script>
+</head>
+<body>
+<main>
+<header><a href="../index.html#projects">← Projects</a><span class="divider"></span><strong>VIDEO<span>3D</span></strong><small>Mapping lab</small>
+<a class="push" href="methalox.html">Mission Control ↗</a></header>
+<div class="intro"><div><h1>From video to a 3D walkthrough</h1>
+<p>Follow a GoPro and iPhone from the front path into the house. See how their views fit into one map.</p></div><span class="tag">Simulated capture</span></div>
+<div class="grid">
+<section class="map">
+<div class="bar"><h2>Reconstruction</h2><div class="buttons push" id="modes"><button aria-pressed="true">RGB mesh</button><button aria-pressed="false">Points</button><button aria-pressed="false">Walk</button></div></div>
+<div id="viewport">
+<canvas id="world" aria-label="Interactive demonstration house with camera route" tabindex="0"></canvas>
+<div class="key"><i></i> Camera path <i></i> Paired rig</div>
+<div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="reset" aria-label="Reset view">↺</button></div>
+<div id="hint">Drag to orbit · Scroll to zoom</div></div>
+<div class="transport"><button id="play">▶ Play</button><output id="time"></output><input type="range" id="timeline" aria-label="Capture time in seconds" min="0" max="150" step=".1" value="53"><small>02:30</small><button id="speed" aria-label="Change replay speed">4×</button></div>
+<div class="chapters"><button data-time="0">01 &nbsp; Exterior</button><button data-time="58">02 &nbsp; Doorway</button><button data-time="90">03 &nbsp; Interior</button></div>
+</section>
+<aside>
+<section><div class="bar"><h2>Paired cameras</h2><small class="push" id="location"></small></div>
+<div class="cameras"><figure><canvas id="go" aria-label="Simulated wide GoPro view"></canvas><figcaption>GoPro · Wide</figcaption></figure>
+<figure><canvas id="phone" aria-label="Simulated narrower iPhone view"></canvas><figcaption>iPhone · Detail</figcaption></figure></div></section>
+<section class="join"><div class="bar"><h2>Section alignment</h2><small class="push">150 s run</small></div>
+<div class="tracks"><div></div><div></div><div></div><b id="cursor"></b></div>
+<p id="joinText"></p></section>
+</aside></div>
+<section class="explain"><h2>How the Python project works</h2>
+<div class="steps">
+<article><span>01 / CAPTURE</span><h3>Two views, one route</h3><p>I mount both cameras together and match the start times. Each camera tracks visual features across its own recording to estimate motion and depth.</p></article>
+<article><span>02 / REGISTER</span><h3>Find common ground</h3><p>Atlas matches landmarks between cameras. Overlapping sections share GoPro poses that let me align position, rotation and scale across the doorway.</p></article>
+<article><span>03 / RECONSTRUCT</span><h3>Give points a surface</h3><p>Depth samples form a mesh. Photos from both cameras supply the color. I keep small gap repairs separate from the original evidence for inspection.</p></article>
+<article><span>04 / EXPLORE</span><h3>Walk the result</h3><p>The local viewer places you at camera height. Check seams against the recorded views and revisit poorly mapped areas. Weak matches can stop a join.</p></article>
+</div></section>
+<footer>Interactive illustration by Nitish Chennoju · The house and camera views are generated in your browser. Reconstruction runs separately in Python.</footer>
+</main></body></html>
