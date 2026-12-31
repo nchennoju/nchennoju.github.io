@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a1018">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src blob: data:; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; media-src blob:; img-src blob: data:; base-uri 'none'">
 <title>Atlas · Walkthrough</title>
 <style>
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
@@ -29,17 +29,26 @@ footer{bottom:var(--bottom);left:50%;transform:translateX(-50%);font-size:12px;p
 progress{width:100%;accent-color:var(--accent)}[hidden]{display:none!important}
 @media(max-width:760px),(pointer:coarse){footer{display:none}header{gap:8px}header b{font-size:11px}}
 @media(max-height:480px),(max-width:360px){#stick{width:112px;height:112px}aside{gap:4px}header{max-width:480px}}
+nav{position:fixed;top:calc(max(14px,env(safe-area-inset-top)) + 62px);left:50%;transform:translateX(-50%);display:flex;gap:6px}
+nav button{border-radius:20px;width:auto;padding:0 15px;height:39px;font-size:13px;white-space:nowrap}
+nav button.active{background:var(--accent);color:#082129}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#060d14}
+main.video #stick,main.video aside,main.video footer{display:none}
+@media(orientation:portrait){video{padding-top:80px}}
 </style></head><body>
 <canvas id="view"></canvas>
 <main hidden>
+<video playsinline muted hidden></video>
+<nav><button id="movie">▶ Play video</button><button id="tour">▶ 3D tour</button><button id="exit" hidden>Explore</button></nav>
 <header><b>ATLAS</b><input id="path" type="range" min="0" aria-label="Recorded camera position"><time></time><button id="home" aria-label="Reset view">↺</button><button id="info" aria-label="Controls">?</button></header>
 <div id="stick" aria-label="Movement joystick"><div></div></div>
 <aside><button id="up" aria-label="Rise">↑</button><button id="plus" aria-label="Zoom in">+</button><button id="down" aria-label="Descend">↓</button><button id="minus" aria-label="Zoom out">−</button><output>1.0×</output></aside>
 <footer>WASD move　·　Drag to look　·　↑ ↓ height　·　Scroll to zoom</footer>
 <div id="help" hidden><b>EXPLORE THE SCAN</b>
+<p>Play the silent GoPro footage or follow the same path in 3D. Use the timeline to seek. Choose Explore to take control.</p>
 <p>Move with the left stick or WASD. Drag the scene to look around. Hold ↑ or ↓ to change height.</p>
 <p>Pinch, scroll or tap + and − to zoom. Slide the timeline to return to a recorded viewpoint. Tap ↺ to reset.</p>
 <p>This reconstruction uses estimated surfaces. Gaps and distortions are visible away from the camera path.</p><button id="resume">Continue</button></div>
 </main>
 <section><b>ATLAS　/　3D WALK</b><p id="status">Opening walkthrough…</p><progress max="14" value="0"></progress></section>
-<script src="tour.js"></script></body></html>
+<script src="tour.js?v=2"></script></body></html>
