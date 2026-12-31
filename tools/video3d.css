@@ -80,3 +80,15 @@ article+article{border:0;padding:0}
 figure{aspect-ratio:1.35}
 figcaption,.key,#hint{font-size:10px}
 }
+[hidden]{display:none!important}
+.switcher,.metrics{display:flex;gap:8px}
+.switcher{padding:10px 14px;background:#0b1826}
+.switcher button{flex:1;white-space:nowrap;min-height:38px}
+#stick{position:absolute;bottom:16px;left:16px;width:104px;height:104px;display:grid;place-items:center;border:2px solid #ffffff90;border-radius:50%;background:#0d1b2c85;touch-action:none;user-select:none}
+#stick div{height:43px;width:43px;background:#55ebcdab;border:2px solid #fff9;border-radius:50%}
+#viewport:has(#stick:not([hidden])) #hint{top:12px;bottom:auto}
+.zoom button{touch-action:none;user-select:none;min-height:38px;width:39px}
+.metrics{margin:20px 0 24px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.metrics div{padding:14px;background:#091725;border:1px solid var(--line);border-radius:8px;color:var(--mut);font-size:13px}
+.metrics b{display:block;font-size:clamp(22px,2.4vw,32px);font-variant-numeric:tabular-nums;color:var(--a);letter-spacing:-.03em}
+@media(max-width:620px){.switcher{padding:8px;gap:5px}.switcher button{padding:6px 4px}.metrics{grid-template-columns:1fr 1fr;gap:8px}.metrics div{padding:10px}#viewport{min-height:360px}}

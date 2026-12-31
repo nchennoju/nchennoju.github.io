@@ -4,41 +4,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Video3D · Indoor and outdoor mapping | Nitish Chennoju</title>
-<meta name="description" content="Explore how Nitish Chennoju's Video3D turns a GoPro and iPhone recording into one indoor and outdoor 3D walkthrough.">
-<link rel="stylesheet" href="video3d.css">
-<script defer src="video3d.js"></script>
+<meta name="description" content="Replay a simulated camera route, take a guided 3D tour and explore a house in Nitish Chennoju’s interactive Video3D demo.">
+<link rel="stylesheet" href="video3d.css?v=3">
+<script defer src="video3d.js?v=3"></script>
 </head>
 <body>
 <main>
 <header><a href="../index.html#projects">← Projects</a><span class="divider"></span><strong>VIDEO<span>3D</span></strong><small>Mapping lab</small>
 <a class="push" href="methalox.html">Mission Control ↗</a></header>
 <div class="intro"><div><h1>From video to a 3D walkthrough</h1>
-<p>Follow a GoPro and iPhone from the front path into the house. See how their views fit into one map.</p></div><span class="tag">Simulated capture</span></div>
+<p>Replay the camera view, follow the same path in 3D, or take the controls and look around.</p></div><span class="tag">Simulated house</span></div>
 <div class="grid">
 <section class="map">
-<div class="bar"><h2>Reconstruction</h2><div class="buttons push" id="modes"><button aria-pressed="true">RGB mesh</button><button aria-pressed="false">Points</button><button aria-pressed="false">Walk</button></div></div>
+<div class="bar"><h2 id="viewTitle">Map</h2><div class="buttons push" id="modes"><button aria-pressed="true">Mesh</button><button aria-pressed="false">Points</button></div></div>
+<div class="switcher"><button id="videoMode" aria-pressed="false">▶ Camera replay</button><button id="tourMode" aria-pressed="false">▶ 3D tour</button><button id="freeMode">Explore</button></div>
 <div id="viewport">
 <canvas id="world" aria-label="Interactive demonstration house with camera route" tabindex="0"></canvas>
 <div class="key"><i></i> Camera path <i></i> Paired rig</div>
-<div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="reset" aria-label="Reset view">↺</button></div>
+<div id="stick" hidden aria-label="Movement joystick"><div></div></div><div class="zoom"><button hidden id="rise" aria-label="Move up">↑</button><button hidden id="fall" aria-label="Move down">↓</button><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="reset" aria-label="Reset view">↺</button></div>
 <div id="hint">Drag to orbit · Scroll to zoom</div></div>
 <div class="transport"><button id="play">▶ Play</button><output id="time"></output><input type="range" id="timeline" aria-label="Capture time in seconds" min="0" max="150" step=".1" value="53"><small>02:30</small><button id="speed" aria-label="Change replay speed">4×</button></div>
 <div class="chapters"><button data-time="0">01 &nbsp; Exterior</button><button data-time="58">02 &nbsp; Doorway</button><button data-time="90">03 &nbsp; Interior</button></div>
 </section>
 <aside>
-<section><div class="bar"><h2>Paired cameras</h2><small class="push" id="location"></small></div>
+<section><div class="bar"><h2>Simulated cameras</h2><small class="push" id="location"></small></div>
 <div class="cameras"><figure><canvas id="go" aria-label="Simulated wide GoPro view"></canvas><figcaption>GoPro · Wide</figcaption></figure>
 <figure><canvas id="phone" aria-label="Simulated narrower iPhone view"></canvas><figcaption>iPhone · Detail</figcaption></figure></div></section>
 <section class="join"><div class="bar"><h2>Section alignment</h2><small class="push">150 s run</small></div>
 <div class="tracks"><div></div><div></div><div></div><b id="cursor"></b></div>
 <p id="joinText"></p></section>
 </aside></div>
-<section class="explain"><h2>How the Python project works</h2>
+<section class="explain"><h2>From a real GoPro recording to a walkable model</h2>
+<p>The demo above draws a sample house in your browser. The numbers below come from a separate indoor scan I made with a single GoPro.</p>
+<div class="metrics"><div><b>3:21</b>GoPro recording</div><div><b>1,486</b>Camera positions</div><div><b>1.07M</b>Mesh triangles</div><div><b>80</b>Detail views</div></div>
 <div class="steps">
-<article><span>01 / CAPTURE</span><h3>Two views, one route</h3><p>I mount both cameras together and match the start times. Each camera tracks visual features across its own recording to estimate motion and depth.</p></article>
-<article><span>02 / REGISTER</span><h3>Find common ground</h3><p>Atlas matches landmarks between cameras. Overlapping sections share GoPro poses that let me align position, rotation and scale across the doorway.</p></article>
-<article><span>03 / RECONSTRUCT</span><h3>Give points a surface</h3><p>Depth samples form a mesh. Photos from both cameras supply the color. I keep small gap repairs separate from the original evidence for inspection.</p></article>
-<article><span>04 / EXPLORE</span><h3>Walk the result</h3><p>The local viewer places you at camera height. Check seams against the recorded views and revisit poorly mapped areas. Weak matches can stop a join.</p></article>
+<article><span>01 / TRACK</span><h3>Recover the camera path</h3><p>Video3D picks distinct frames and tracks features like door corners across them. Those matches tell the software where the camera moved and which way it faced.</p></article>
+<article><span>02 / RECONSTRUCT</span><h3>Build the surface</h3><p>Overlapping views give depth estimates. I combined eight reconstruction passes and checked proposed repairs against views held back from the fit.</p></article>
+<article><span>03 / RENDER</span><h3>Bring back detail</h3><p>As you move, the viewer projects nearby photos onto the mesh. A separate LingBot layer fills some gaps. Estimated surfaces can hide openings, so I check damage in the original video.</p></article>
+<article><span>04 / REPLAY</span><h3>Compare the same moment</h3><p>Video and 3D share a timeline. Pause at a doorway, switch views, then step sideways. A detail that looks sharp from the camera path can break up from another angle.</p></article>
 </div></section>
 <footer>Interactive illustration by Nitish Chennoju · The house and camera views are generated in your browser. Reconstruction runs separately in Python.</footer>
 </main></body></html>

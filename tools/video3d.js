@@ -211,9 +211,9 @@ function render(){
  const side=unit(cross(front,[0,1,0]))
  wide(eye,front,1.08,0)
  detail(add(eye,mul(side,.09)),front,.72,0)
- if(mode===2){
+ if(mode>=2){
   const a=Math.atan2(front[0],-front[2])+walkYaw,b=walkPitch+Math.asin(front[1])
-  world(add(eye,shift),[Math.sin(a)*Math.cos(b),Math.sin(b),-Math.cos(a)*Math.cos(b)],1.12*walkZoom,2)
+  world(add(eye,shift),[Math.sin(a)*Math.cos(b),Math.sin(b),-Math.cos(a)*Math.cos(b)],(mode===3?1.08:1.12)*walkZoom,2)
  }else{
   markerAt(time,eye,front)
   const v=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)]
@@ -229,55 +229,123 @@ function render(){
  const active=[0,45,90].flatMap((start,i)=>time>=start&&time<=start+60?[i+1]:[])
  $('joinText').textContent=active.length===2?'Sections '+active.join(' + ')+' share 15 seconds. Common GoPro poses tie their maps together.':'Section '+active[0]+' of 3 · Both cameras follow the same route. Each section covers 60 seconds.'
 }
-function pause(){playing=false;play.textContent=time>=150?'↻ Replay':'▶ Play'}
-function seek(t){time=clamp(t,0,150);shift=[0,0,0];if(time===150)pause();render()}
-let last=0
+const canvas=$('world'),stick=$('stick'),keys=new Set(),touches=new Map()
+let last=0,stickId=null,strafe=0,forward=0,frame=0
+function schedule(){
+ if(!frame){last=performance.now();frame=requestAnimationFrame(tick)}
+}
+function controls(){
+ play.textContent=playing?'Ⅱ Pause':time>=150?'↻ Replay':'▶ Play'
+ $('videoMode').textContent=mode===3&&playing?'Ⅱ Camera replay':'▶ Camera replay'
+ $('tourMode').textContent=mode===4&&playing?'Ⅱ 3D tour':'▶ 3D tour'
+ ;['videoMode','tourMode','freeMode'].forEach((id,i)=>$(id).setAttribute('aria-pressed',mode===[3,4,2][i]))
+ document.querySelectorAll('#modes button').forEach((el,j)=>el.setAttribute('aria-pressed',mode===j))
+ $('viewTitle').textContent=['Map','Point cloud','Explore','Camera replay','3D tour'][mode]
+ $('hint').textContent=mode===2?'Drag to look · WASD or stick to move':mode===3?'Simulated GoPro · Drag to explore':mode===4?'Drag to look around':'Drag to orbit · Pinch or scroll to zoom'
+ document.querySelector('.key').hidden=mode>=2
+ for(const id of ['stick','rise','fall'])$(id).hidden=mode!==2
+}
+function pause(){playing=false;controls()}
+function seek(t){
+ time=clamp(t,0,150);shift=[0,0,0]
+ if(time===150)pause()
+ render()
+}
+function start(){
+ if(time>=150)time=0
+ playing=true;controls();schedule()
+}
+function view(next,auto=false){
+ if(next===mode&&auto&&playing){pause();return}
+ clearMotion()
+ if(next!==2||mode<2||mode===3)reset()
+ mode=next
+ if(auto)start()
+ else if(mode===2)pause()
+ controls();render()
+}
+function explore(){
+ if(mode===2)return
+ mode=2;pause()
+}
 function tick(now){
- if(!playing)return
- const elapsed=Math.min(.12,(now-last)/1000)
- if(elapsed>=1/30){last=now;seek(time+elapsed*speed)}
- if(playing)requestAnimationFrame(tick)
+ frame=0
+ const dt=Math.min(.12,(now-last)/1000)
+ last=now
+ if(playing)seek(time+dt*speed)
+ if(mode===2&&(keys.size||forward||strafe)){
+  const f=forward+keys.has('KeyW')-keys.has('KeyS'),r=strafe+keys.has('KeyD')-keys.has('KeyA')
+  const u=Number(keys.has('ArrowUp'))-keys.has('ArrowDown')
+  const [a,b]=pose(time),d=sub(b,a),theta=Math.atan2(d[0],-d[2])+walkYaw
+  const distance=dt*2.15/Math.max(1,Math.hypot(f,r,u))
+  shift=add(shift,mul([Math.sin(theta)*f+Math.cos(theta)*r,u,-Math.cos(theta)*f+Math.sin(theta)*r],distance))
+  shift[1]=clamp(shift[1],-1.45,6)
+  render()
+ }
+ if(playing||keys.size||forward||strafe)frame=requestAnimationFrame(tick)
 }
 play.onclick=()=>{
  if(playing)return pause()
- if(time>=150)time=0
- playing=true;play.textContent='Ⅱ Pause';last=performance.now();requestAnimationFrame(tick)
+ if(mode===2){mode=4;reset()}
+ start()
 }
-timeline.oninput=()=>{pause();seek(+timeline.value);pause()}
+timeline.oninput=()=>{seek(+timeline.value);pause()}
 $('speed').onclick=()=>{speed=speed===8?1:speed*2;$('speed').textContent=speed+'×'}
-document.querySelectorAll('.chapters button').forEach(b=>b.onclick=()=>{seek(+b.dataset.time);pause()})
-document.querySelectorAll('#modes button').forEach((b,i)=>b.onclick=()=>{
- mode=i;reset()
- document.querySelectorAll('#modes button').forEach((el,j)=>el.setAttribute('aria-pressed',i===j))
- $('hint').textContent=i===2?'Drag to look · WASD to move':'Drag to orbit · Scroll to zoom'
- document.querySelector('.key').style.display=i===2?'none':'flex'
- render()
-})
-const canvas=$('world')
-function zoom(f){range=clamp(range*f,8,42);walkZoom=clamp(walkZoom*f,.52,1.5);render()}
+document.querySelectorAll('.chapters button').forEach(b=>b.onclick=()=>{reset();seek(+b.dataset.time);pause()})
+document.querySelectorAll('#modes button').forEach((b,i)=>b.onclick=()=>view(i))
+$('videoMode').onclick=()=>view(3,true)
+$('tourMode').onclick=()=>view(4,true)
+$('freeMode').onclick=()=>view(2)
+function zoom(f){range=clamp(range*f,8,42);walkZoom=clamp(walkZoom*f,.38,1.5);render()}
 $('plus').onclick=()=>zoom(.86)
 $('minus').onclick=()=>zoom(1.16)
 $('reset').onclick=()=>{reset();render()}
-canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.09:.92)}
-let drag
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]}
+canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.001))}
+function center(){forward=strafe=0;stickId=null;stick.firstElementChild.style.transform=''}
+function clearMotion(){center();keys.clear();touches.clear()}
+function steer(e){
+ if(stickId!==e.pointerId)return
+ const box=stick.getBoundingClientRect(),radius=box.width*.34
+ const x=(e.clientX-box.left-box.width/2)/radius,y=(e.clientY-box.top-box.height/2)/radius
+ const length=Math.max(1,Math.hypot(x,y))
+ strafe=x/length;forward=-y/length
+ stick.firstElementChild.style.transform='translate('+strafe*radius+'px,'+(-forward*radius)+'px)'
+ schedule()
+}
+stick.onpointerdown=e=>{
+ if(stickId!==null)return
+ stickId=e.pointerId;stick.setPointerCapture(stickId);steer(e)
+}
+stick.onpointermove=steer
+stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(stickId===e.pointerId)center()}
+const gap=()=>{const [a,b]=touches.values();return Math.hypot(a.x-b.x,a.y-b.y)}
+canvas.onpointerdown=e=>{
+ canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
+}
 canvas.onpointermove=e=>{
- if(!canvas.hasPointerCapture(e.pointerId))return
- const dx=(e.clientX-drag[0])*.006,dy=(e.clientY-drag[1])*.006
- drag=[e.clientX,e.clientY]
- if(mode===2){walkYaw+=dx;walkPitch=clamp(walkPitch-dy,-1,1)}
+ const point=touches.get(e.pointerId);if(!point)return
+ const old=touches.size===2?gap():0
+ const dx=(e.clientX-point.x)*.006,dy=(e.clientY-point.y)*.006
+ point.x=e.clientX;point.y=e.clientY
+ if(touches.size>1){if(old>4&&gap()>4)zoom(old/gap());return}
+ if(mode===3)explore()
+ if(mode>=2){walkYaw+=dx;walkPitch=clamp(walkPitch-dy,-1,1)}
  else{yaw-=dx;pitch=clamp(pitch+dy,.1,1.52)}
  render()
 }
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>touches.delete(e.pointerId)
+for(const [id,code] of [['rise','ArrowUp'],['fall','ArrowDown']]){
+ const button=$(id)
+ button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);keys.add(code);schedule()}
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=()=>keys.delete(code)
+}
 window.addEventListener('keydown',e=>{
- if(mode!==2||e.ctrlKey||e.altKey||e.metaKey)return
- const move=['KeyW','KeyD','KeyS','KeyA'].indexOf(e.code)
- if(move<0)return
- pause()
- const [a,b]=pose(time),d=sub(b,a)
- const theta=Math.atan2(d[0],-d[2])+walkYaw+move*Math.PI/2
- shift=add(shift,[.18*Math.sin(theta),0,-.18*Math.cos(theta)])
- render()
+ if(mode<2||e.ctrlKey||e.altKey||e.metaKey||e.target===timeline)return
+ if(!['KeyW','KeyD','KeyS','KeyA','ArrowUp','ArrowDown'].includes(e.code))return
+ e.preventDefault();explore();keys.add(e.code);schedule()
 })
+window.addEventListener('keyup',e=>keys.delete(e.code))
+window.addEventListener('blur',clearMotion)
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearMotion();pause()}})
 window.addEventListener('resize',render)
-render()
+controls();render()

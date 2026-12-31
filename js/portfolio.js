@@ -274,7 +274,7 @@
   var PROJECTS = [
     // featured
     { linkCard: true, t: "Video3D Mapping Lab", cat: "Software", date: "Interactive demo", img: "tools/video3d.png", feat: 1,
-      d: "Follow a GoPro and iPhone from the front path into a house. Scrub the camera route, compare the point cloud with the RGB mesh and walk through the simulated result.",
+      d: "Replay a simulated camera walk, switch to a 3D tour at the same moment, then explore with a joystick or WASD. See how a real GoPro scan became a walkable model.",
       links: [["Explore the 3D walkthrough", "tools/video3d.html"]] },
     { linkCard: true, t: "PTZ Atlas", cat: "Software", date: "Dec 2026", img: "tools/ptz-atlas.jpg", feat: 1,
       d: "Steer a virtual pan-tilt-zoom camera through a 3D loft. Scan the room, rotate the panoramic globe, label a visitor or follow a moving pet. All footage and detections are simulated.",
