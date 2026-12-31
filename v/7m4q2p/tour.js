@@ -19,7 +19,7 @@ async function openTour(){
   const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:new TextEncoder().encode(name)},key,bytes.subarray(12));
   if(name==='film')return new Blob([raw],{type:'video/mp4'});
   bar.value++;
-  $('#status').textContent='Loading scene · '+Math.round(bar.value/14*100)+'%';
+  $('#status').textContent='Loading scene · '+Math.round(bar.value/bar.max*100)+'%';
   if(img)return new Blob([raw],{type:name.endsWith('jpg')?'image/jpeg':'image/png'});
   return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
  }
@@ -52,6 +52,7 @@ async function openTour(){
  uniform vec4 optics,cameras[4];
  uniform mat3 rotations[4];
  uniform int layer;
+ uniform bool clean;
  out vec4 result;
  void main(){
   vec3 base=color;
@@ -67,10 +68,15 @@ async function openTour(){
     if(edge>=.49)continue;
     vec2 st=(vec2(mod(cameras[i].w,grid.x),floor(cameras[i].w/grid.x))+q)/grid;
     float z=textureLod(depths,st,0.).r*2.55;
-    if(z<=0.)continue;
+    if(z<=0.&&!clean)continue;
     float dist=length(eye-cameras[i].xyz),eps=.012+.035*z;
     float conf=(1.-smoothstep(.40,.49,edge))*smoothstep(.80,.995,dot(ray,normalize(d)))*
       (1.-smoothstep(.05,.36,dist))*(1.-smoothstep(eps,2.*eps,abs(z-cam.z)));
+    if(clean){
+      float angleMatch=smoothstep(.91,.998,dot(ray,normalize(d)));
+      float nearView=1.-smoothstep(.015,.18,dist);
+      conf=max(conf,angleMatch*nearView*(1.-smoothstep(.415,.49,edge)));
+    }
     float weight=pow(conf,4.)/(.0004+dist*dist);
     sum+=textureLod(photos,st,0.).rgb*weight;
     total+=weight;best=max(best,conf);
@@ -84,14 +90,24 @@ async function openTour(){
  gl.useProgram(prog);
  const loc=n=>gl.getUniformLocation(prog,n);
  gl.uniform2fv(loc('grid'),meta.grid);gl.uniform4fv(loc('optics'),meta.lens);
+ let shell;
+ try{shell=JSON.parse(new TextDecoder().decode(await load('clean')))}
+ catch{ $('#clean').disabled=true;$('#clean').closest('label').hidden=true; }
+
  const groups=['main','fill','walls'];
+ if(shell)groups.push('clean');
+ if(shell)meta.clean=[shell.v.reduce((s,v)=>Math.max(s,Math.abs(v)),1),shell.v.length/2];
  const objects=[];
  async function geometry(){
   for(const name of groups){
    const vao=gl.createVertexArray();objects.push(vao);
    const names=[name+'v',name+'c',name+'f'];
    if(name==='main')names.push('uv');
-   const blocks=await Promise.all(names.map(n=>load(n)));
+   const blocks=name==='clean' ? [
+     Int16Array.from(shell.v,x=>Math.round(x*32767/meta.clean[0])),
+     Uint8Array.from(shell.c),
+     Uint32Array.from({length:meta.clean[1]},(_,j)=>Math.floor(j/6)*4+[0,1,2,0,2,3][j%6])
+   ] : await Promise.all(names.map(n=>load(n)));
    gl.bindVertexArray(vao);
    blocks.forEach((data,i)=>{
     const target=i===2?gl.ELEMENT_ARRAY_BUFFER:gl.ARRAY_BUFFER;
@@ -195,7 +211,7 @@ async function openTour(){
   anchor=performance.now()-clock*1000;
  };
  path.onchange=()=>path.blur();
- const reset=()=>{go(1118);zoom=1;magnify(1)};
+ const reset=()=>{go(Number(new URLSearchParams(location.search).get("frame"))||1118);zoom=1;magnify(1)};
  $('#home').onclick=()=>{explore();clock=0;reset()};reset();
  function draw(){
    const ratio=Math.min(devicePixelRatio,1.6,1280/Math.max(innerWidth,innerHeight));
@@ -215,7 +231,10 @@ async function openTour(){
     for(let j=0;j<3;j++)for(let m=0;m<3;m++)rots.push(v.rotation[m][j]);
    }
    gl.uniform4fv(loc('cameras[0]'),eyes);gl.uniformMatrix3fv(loc('rotations[0]'),false,rots);
+   const isClean=!!shell&&$('#clean').checked;
+   gl.uniform1i(loc('clean'),isClean);
    groups.forEach((name,i)=>{
+    if((isClean&&i===2)||(!isClean&&i===3))return;
     gl.bindVertexArray(objects[i]);
     gl.stencilMask(1<<i);gl.stencilFunc(i?gl.EQUAL:gl.ALWAYS,1<<i,(1<<i)-1);
     gl.uniform1i(loc('layer'),i);gl.uniform1f(loc('scale'),meta[name][0]);
@@ -223,6 +242,20 @@ async function openTour(){
    });
  }
 
+ function constrain(){
+  if(!shell||!$('#clean').checked)return;
+  const {axes,low,high}=shell.bounds;
+  for(let i=0;i<3;i++){
+   const d=axes[i].reduce((s,v,j)=>s+v*eye[j],0);
+   const delta=clamp(d,low[i]+.003,high[i]-.003)-d;
+   eye=eye.map((x,j)=>x+delta*axes[i][j]);
+  }
+ }
+ $('#clean').onchange=()=>{
+  constrain();dirty=true;
+  try{localStorage.setItem('atlas.clean',String($('#clean').checked))}catch{}
+ };
+ try{$('#clean').checked=localStorage.getItem('atlas.clean')!=='false'}catch{}
  function joystick(e){
   const r=stick.getBoundingClientRect(),radius=r.width*.34;
   const x=(e.clientX-r.left-r.width/2)/radius,y=(e.clientY-r.top-r.height/2)/radius;
@@ -293,7 +326,7 @@ async function openTour(){
    eye[0]+=speed*(f*Math.sin(yaw)+r*Math.cos(yaw));
    eye[1]+=speed*(r*Math.sin(yaw)-f*Math.cos(yaw));eye[2]-=speed*u;dirty=true;
   }
-  if(dirty&&video.hidden){draw();dirty=false}
+  if(dirty&&video.hidden){constrain();draw();dirty=false}
   requestAnimationFrame(tick);
  }
  $('section').hidden=true;$('main').hidden=false;tick(performance.now());
