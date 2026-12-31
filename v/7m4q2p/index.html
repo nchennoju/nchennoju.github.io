@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0a1018">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src blob: data:; base-uri 'none'">
+<title>Atlas · Walkthrough</title>
+<style>
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+body{margin:0;overflow:hidden;background:#09131c;color:white;font:14px system-ui,sans-serif;--accent:#8afad5;--pad:max(18px,env(safe-area-inset-left));--bottom:max(20px,env(safe-area-inset-bottom))}
+canvas{position:fixed;inset:0;width:100%;height:100%;cursor:grab}
+header,section,aside,footer,button,#stick{background:#081620c9;border:1px solid #ffffff30;box-shadow:0 5px 22px #0002;border-radius:18px}
+header,section,aside,footer,#stick,#help{position:fixed}
+header{top:max(14px,env(safe-area-inset-top));left:var(--pad);right:max(18px,env(safe-area-inset-right));display:flex;align-items:center;gap:14px;padding:7px 10px 7px 16px;max-width:680px;margin:auto}
+b{font-size:13px;letter-spacing:.16em;color:var(--accent)}input{accent-color:var(--accent);flex:1;min-width:40px;cursor:pointer;height:34px}
+time,output{font-variant-numeric:tabular-nums}
+button{color:white;font:600 22px system-ui;width:49px;height:49px;border-radius:50%;cursor:pointer;display:grid;place-items:center}
+button:active{background:#197a6a}header button{width:39px;height:39px;font-size:19px;border:0;background:#ffffff14}
+#stick{left:var(--pad);bottom:var(--bottom);width:136px;height:136px;border-radius:50%;background:radial-gradient(circle,#10223344 48%,#111e2d77 49%);border:2px solid #ffffff68;display:grid;place-items:center}
+#stick div{width:56px;height:56px;border-radius:50%;border:2px solid #ffffffab;background:#92ffde8c;box-shadow:0 0 0 5px #08162040}
+aside{bottom:var(--bottom);right:max(18px,env(safe-area-inset-right));display:grid;grid-template-columns:repeat(2,49px);gap:9px;padding:8px;border-radius:32px}
+output{grid-column:span 2;text-align:center;color:var(--accent);font-size:12px;font-weight:650}
+section,#help{inset:0;margin:auto;max-width:min(360px,90vw);height:fit-content;padding:25px;background:#0a1825f7}
+#help{border:1px solid #ffffff33;border-radius:18px;line-height:1.55;max-height:86vh;overflow:auto;touch-action:pan-y}
+#help button{font-size:15px;width:100%;border-radius:14px;background:var(--accent);color:#12222d}
+footer{bottom:var(--bottom);left:50%;transform:translateX(-50%);font-size:12px;padding:10px 15px;white-space:nowrap}
+progress{width:100%;accent-color:var(--accent)}[hidden]{display:none!important}
+@media(max-width:760px),(pointer:coarse){footer{display:none}header{gap:8px}header b{font-size:11px}}
+@media(max-height:480px),(max-width:360px){#stick{width:112px;height:112px}aside{gap:4px}header{max-width:480px}}
+</style></head><body>
+<canvas id="view"></canvas>
+<main hidden>
+<header><b>ATLAS</b><input id="path" type="range" min="0" aria-label="Recorded camera position"><time></time><button id="home" aria-label="Reset view">↺</button><button id="info" aria-label="Controls">?</button></header>
+<div id="stick" aria-label="Movement joystick"><div></div></div>
+<aside><button id="up" aria-label="Rise">↑</button><button id="plus" aria-label="Zoom in">+</button><button id="down" aria-label="Descend">↓</button><button id="minus" aria-label="Zoom out">−</button><output>1.0×</output></aside>
+<footer>WASD move　·　Drag to look　·　↑ ↓ height　·　Scroll to zoom</footer>
+<div id="help" hidden><b>EXPLORE THE SCAN</b>
+<p>Move with the left stick or WASD. Drag the scene to look around. Hold ↑ or ↓ to change height.</p>
+<p>Pinch, scroll or tap + and − to zoom. Slide the timeline to return to a recorded viewpoint. Tap ↺ to reset.</p>
+<p>This reconstruction uses estimated surfaces. Gaps and distortions are visible away from the camera path.</p><button id="resume">Continue</button></div>
+</main>
+<section><b>ATLAS　/　3D WALK</b><p id="status">Opening walkthrough…</p><progress max="14" value="0"></progress></section>
+<script src="tour.js"></script></body></html>
