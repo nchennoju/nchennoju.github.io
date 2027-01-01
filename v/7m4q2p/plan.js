@@ -1,6 +1,6 @@
 'use strict';
 // All plan geometry comes from the unlocked scene in memory.
-function floorPlan(shell,points,scale,path,seek){
+function floorPlan(shell,atlas,path,seek){
  const surface=document.querySelector('#plan'),ctx=surface.getContext('2d')
  const {axes,low,high}=shell.bounds
  const dot=(p,a)=>p[0]*a[0]+p[1]*a[1]+p[2]*a[2]
@@ -12,28 +12,17 @@ function floorPlan(shell,points,scale,path,seek){
    const a=shell.v.slice(k,k+3),b=shell.v.slice(k+3,k+6)
    if(dot(a,axes[2])<low[2]+.4*(high[2]-low[2]))walls.push([project(a),project(b)])
  }
- // Cache an overhead density raster with separate floor and object samples.
- const atlas=document.createElement('canvas'),g=atlas.getContext('2d')
- const resolution=1100/Math.max(width,height)
- atlas.width=Math.ceil(width*resolution);atlas.height=Math.ceil(height*resolution)
- const samples=new Uint16Array(atlas.width*atlas.height),floor=new Uint16Array(samples.length)
- for(let i=0;i<points.length;i+=3){
-   const p=[points[i]*scale,points[i+1]*scale,points[i+2]*scale]
-   const z=(dot(p,axes[2])-low[2])/(high[2]-low[2])
-   if(z<-.04||z>.86)continue
-   const [a,b]=project(p),x=Math.floor(a*resolution),y=Math.floor(b*resolution)
-   if(x>=0&&x<atlas.width&&y>=0&&y<atlas.height)(z<.12?floor:samples)[y*atlas.width+x]++
- }
- for(let i=0;i<samples.length;i++){
-   if(!(samples[i]||floor[i]))continue
-   g.fillStyle=samples[i]?'#709cb6':'#39556b'
-   g.globalAlpha=Math.min(.95,.22+.09*(samples[i]||floor[i]))
-   g.fillRect(i%atlas.width,Math.floor(i/atlas.width),2,2)
- }
  let zoom=1,angle=0,dx=0,dy=0,matrix,eye,yaw
+ const overlay=document.querySelector('#mapOverlay')
+ overlay.onchange=()=>{
+   document.querySelector('#tools small').textContent=overlay.checked?
+     'Drag to pan / Pinch and rotate / Tap route to seek':'Drag to pan / Pinch and rotate'
+   redraw()
+ }
  const pointers=new Map()
  const redraw=()=>{
    if(!eye||surface.parentElement.hidden)return
+   document.querySelector('#mapFit').textContent=zoom.toFixed(1)+'× · Fit'
    const w=surface.clientWidth,h=surface.clientHeight,dpr=Math.min(devicePixelRatio,2)
    surface.width=w*dpr;surface.height=h*dpr
    ctx.scale(dpr,dpr)
@@ -47,7 +36,11 @@ function floorPlan(shell,points,scale,path,seek){
      ctx.strokeStyle=color;ctx.lineWidth=size/unit;ctx.stroke()
    }
    ctx.lineCap='round'
-   for(const wall of walls)line(wall,'#94f5d8',Math.max(3,unit*.009))
+   if(!overlay.checked)return
+   for(const wall of walls){
+     line(wall,'#071523bb',Math.max(3,unit*.007)+2)
+     line(wall,'#94f5d8',Math.max(2,unit*.006))
+   }
    line(route,'#071523',4);line(route,'#ffbf68',1.9)
    const [x,y]=project(eye),f=[Math.sin(yaw),-Math.cos(yaw),0]
    ctx.translate(x,y);ctx.rotate(Math.atan2(-dot(f,axes[1]),dot(f,axes[0])))
@@ -55,7 +48,7 @@ function floorPlan(shell,points,scale,path,seek){
    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,45,-.58,.58);ctx.fillStyle='#ffffff38';ctx.fill()
    ctx.beginPath();ctx.arc(0,0,7,0,2*Math.PI);ctx.fillStyle='#fff';ctx.fill()
    ctx.strokeStyle='#117c75';ctx.lineWidth=3;ctx.stroke()
-   document.querySelector('#mapFit').textContent=zoom.toFixed(1)+'× · Fit'
+
  }
  function change(factor,turn,old,next=old){
    const w=surface.clientWidth/2,h=surface.clientHeight/2
@@ -84,7 +77,7 @@ function floorPlan(shell,points,scale,path,seek){
    change(r/d,b-a,before,after)
  }
  surface.onpointerup=e=>{
-   if(tap&&matrix&&pointers.has(e.pointerId)){
+   if(overlay.checked&&tap&&matrix&&pointers.has(e.pointerId)){
      const dpr=Math.min(devicePixelRatio,2)
      let nearest=22,index=-1
      route.forEach(([x,y],i)=>{

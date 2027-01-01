@@ -30,7 +30,10 @@ async function openTour(){
  layout(location=1)in vec3 rgb;
  layout(location=2)in vec2 coord;
  uniform float scale;
- uniform bool shellPass;
+ uniform bool shellPass,overhead;
+ uniform mat3 planAxes;
+ uniform vec3 planLow,planSize;
+ uniform float footprint;
  uniform vec3 eye;
  uniform vec4 angle;
  uniform vec2 lens;
@@ -38,6 +41,13 @@ async function openTour(){
  out vec2 uv;
  void main(){
    pos=xyz*scale;color=rgb;uv=coord;
+   if(overhead){
+     vec3 q=(planAxes*pos-planLow)/planSize;
+     // Orthographic depth clips the ceiling and keeps the highest remaining surface.
+     gl_Position=vec4(q.xy*2.-1.,1.-2.*(q.z+.04)/.91,1.);
+     gl_PointSize=footprint;
+     return;
+   }
    vec3 v=pos-eye;
    float side=dot(v.xy,angle.xy),ahead=dot(v.xy,vec2(angle.y,-angle.x));
    float depth=angle.z*ahead-angle.w*v.z;
@@ -55,12 +65,13 @@ async function openTour(){
  uniform vec4 optics,cameras[4];
  uniform mat3 rotations[4];
  uniform int layer;
- uniform bool clean;
+ uniform bool clean,overhead;
  uniform sampler2D roomAtlas;
  out vec4 result;
  void main(){
   vec3 base=layer==3?texture(roomAtlas,uv).rgb*vec3(.915,1.105,1.443):color;
   if(layer==0 && uv.x>=0.)base=texture(atlas,uv).rgb;
+  if(overhead){result=vec4(base,1.);return;}
   if(layer!=2){
    vec3 sum=vec3(0.),ray=normalize(pos-eye);
    float total=0.,best=0.;
@@ -174,6 +185,37 @@ async function openTour(){
   go(u<.5?lo:hi);
   eye=[x,y,z];yaw=Math.atan2(h,-j);pitch=-Math.asin(clamp(k,-1,1));
  }
+ // Render once using the already unlocked mesh and texture atlas.
+ function overheadImage(){
+   const {axes,low,high}=shell.bounds;
+   const extent=high.map((v,i)=>v-low[i]);
+   const ratio= Math.min(2048,gl.getParameter(gl.MAX_RENDERBUFFER_SIZE))/Math.max(...extent.slice(0,2));
+   const image=document.createElement('canvas');
+   canvas.width=image.width=Math.round(extent[0]*ratio);
+   canvas.height=image.height=Math.round(extent[1]*ratio);
+   gl.viewport(0,0,image.width,image.height);
+   gl.disable(gl.STENCIL_TEST);
+   gl.clearColor(10/255,22/255,33/255,1);
+   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+   gl.uniform1i(loc('overhead'),1);
+   gl.uniformMatrix3fv(loc('planAxes'),false,[0,1,2].flatMap(j=>axes.map(row=>row[j])));
+   gl.uniform3fv(loc('planLow'),low);
+   gl.uniform3fv(loc('planSize'),extent);
+   // Exclude the synthetic enclosure. Small footprints bridge isolated scan samples.
+   for(const i of [0,1]){
+     const [scale,count]=meta[groups[i]];
+     gl.bindVertexArray(objects[i]);
+     gl.uniform1i(loc('layer'),i);
+     gl.uniform1f(loc('scale'),scale);
+     gl.uniform1f(loc('footprint'),4);
+     gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);
+     if(i===0)gl.drawArrays(gl.POINTS,0,mapVertices.length/3);
+   }
+   image.getContext('2d').drawImage(canvas,0,0);
+   gl.uniform1i(loc('overhead'),0);
+   gl.enable(gl.STENCIL_TEST);
+   return image;
+ }
  const mapButton=$('#mapTab'),planBox=$('#planBox');
  mapButton.hidden=!shell;
  function showPlan(open){
@@ -184,7 +226,7 @@ async function openTour(){
   mapButton.setAttribute('aria-pressed',String(open));
   mapButton.textContent=open?'Back to 3D':'Floor map';
   if(open&&!renderMap){
-   renderMap=floorPlan(shell,mapVertices,meta.main[0]/32767,meta.path,i=>{
+   renderMap=floorPlan(shell,overheadImage(),meta.path,i=>{
     path.value=i;path.oninput();
    });
    mapVertices=null;

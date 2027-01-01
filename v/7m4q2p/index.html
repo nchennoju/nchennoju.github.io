@@ -39,10 +39,10 @@ main.video #stick,main.video aside,main.video footer{display:none}
 #clean{width:18px;min-width:18px;height:18px;margin:0}
 main.video #cleanBox{display:none}
 @media(max-height:480px){#cleanBox{top:auto;bottom:var(--bottom)}}
-#planBox{position:fixed;inset:0;background:radial-gradient(ellipse at center,#132d3d,#07121e);text-align:center}
+#planBox{position:fixed;inset:0;background:#0a1621;text-align:center}
 #plan{position:absolute;inset:calc(max(14px,env(safe-area-inset-top)) + 140px) 0 calc(var(--bottom) + 83px);width:100%;height:calc(100% - max(14px,env(safe-area-inset-top)) - 223px - var(--bottom))}
 #legend{position:absolute;top:calc(max(14px,env(safe-area-inset-top)) + 112px);width:100%;font-size:12px;color:#c4d7e2}
-#legend strong{color:#94f5d8}#legend span{color:#ffbf68}
+#mapOverlay{width:16px;height:16px;min-width:0;vertical-align:middle;margin:0;accent-color:#94f5d8}#legend strong{color:#94f5d8}#legend span{color:#ffbf68}
 #tools{position:absolute;bottom:var(--bottom);width:100%;display:flex;flex-wrap:wrap;gap:7px;justify-content:center;align-items:center}
 #tools small{width:100%;color:#a1bdd1}
 #tools button{width:42px;height:42px}#tools #mapFit{width:84px;font-size:13px;border-radius:24px}
@@ -55,7 +55,7 @@ main.video #cleanBox{display:none}
 <video playsinline muted hidden></video>
 <div id="planBox" hidden>
 <canvas id="plan" aria-label="Estimated floor map with scanned surfaces and camera route"></canvas>
-<div id="legend"><strong>Walls</strong> &nbsp; / &nbsp; <span>Camera route</span> &nbsp; / &nbsp; Estimated layout</div>
+<div id="legend"><label><input id="mapOverlay" type="checkbox" checked> <strong>Walls</strong> + route</label> &nbsp; / &nbsp; <span>RGB</span> &nbsp; / &nbsp; Estimated layout</div>
 <div id="tools"><small>Drag to pan · Pinch and rotate · Tap route to seek</small>
 <button id="ccw" aria-label="Rotate left">&#8634;</button><button id="mapOut" aria-label="Zoom map out">&#8722;</button>
 <button id="mapFit">Fit</button><button id="mapIn" aria-label="Zoom map in">+</button><button id="cw" aria-label="Rotate right">&#8635;</button>
@@ -73,4 +73,4 @@ main.video #cleanBox{display:none}
 <p>Clean reconstruction blends nearby colors and projected photos across missing surfaces. Turn it off to compare the original walkthrough. Use video to check actual conditions.</p><p>This reconstruction uses estimated surfaces. Gaps and distortions are visible away from the camera path.</p><button id="resume">Continue</button></div>
 </main>
 <section><b>ATLAS　/　3D WALK</b><p id="status">Opening walkthrough…</p><progress max="15" value="0"></progress></section>
-<script src="plan.js?v=5"></script><script src="tour.js?v=5"></script></body></html>
+<script src="plan.js?v=6"></script><script src="tour.js?v=6"></script></body></html>
