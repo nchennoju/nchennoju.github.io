@@ -7,19 +7,19 @@ function floorPlan(shell,atlas,path,seek,items=[],jump=seek){
  const project=p=>[dot(p,axes[0])-low[0],high[1]-dot(p,axes[1])]
  const width=high[0]-low[0],height=high[1]-low[1]
  const route=path.map(row=>project(row.slice(1,4)))
- const pins=items.map(item=>({item,point:project(item.center)}))
+ const pins=items.filter(item=>item.center).map(item=>({item,point:project(item.center)}))
  const menu=document.querySelector('#openings'),dialog=document.querySelector('#evidence')
  function review(item){
    const [x,y,w,h]=item.box
    dialog.querySelector('img').src='data:image/jpeg;base64,'+item.jpeg
    Object.assign(dialog.querySelector('i').style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'})
-   dialog.querySelector('p').textContent=item.id+' / Possible '+item.kind+' · '+item.views+' views · '+Math.floor(item.time/60)+':'+String(Math.floor(item.time%60)).padStart(2,'0')
+   dialog.querySelector('p').textContent=item.id+' / Possible '+item.kind+' · '+item.views+(item.views===1?' view':' views')+' · '+Math.floor(item.time/60)+':'+String(Math.floor(item.time%60)).padStart(2,'0')
    document.querySelector('#jump').onclick=()=>{dialog.close();jump(item.index)}
    document.querySelector('#dismiss').onclick=()=>dialog.close()
    dialog.showModal()
  }
  menu.hidden=!items.length
- items.forEach(item=>menu.add(new Option(item.id+' / '+item.kind,item.id)))
+ items.forEach(item=>menu.add(new Option(item.id+' / '+item.kind+(item.center?'':' (photo only)'),item.id)))
  menu.onchange=()=>{
    const item=items.find(item=>item.id===menu.value)
    menu.selectedIndex=0
@@ -63,7 +63,7 @@ function floorPlan(shell,atlas,path,seek,items=[],jump=seek){
    for(const {point,item} of pins){
      ctx.save();ctx.translate(...point);ctx.rotate(-angle);ctx.scale(1/unit,1/unit)
      ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2)
-     ctx.fillStyle=item.kind==='door'?'#ffc981':'#97dfff';ctx.fill()
+     ctx.fillStyle=({door:'#ffc981',window:'#97dfff',vent:'#d4afff','light switch':'#87ffe1'})[item.kind]||'#fff';ctx.fill()
      ctx.lineWidth=2;ctx.strokeStyle='#081725';ctx.stroke()
      ctx.fillStyle='#081725';ctx.textAlign='center';ctx.textBaseline='middle'
      ctx.font='bold 11px system-ui';ctx.fillText(item.id,0,0)

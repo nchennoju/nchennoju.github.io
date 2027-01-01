@@ -13,7 +13,7 @@ async function openTour(){
  if(!gl||!gl.getContextAttributes().stencil)throw Error('This walkthrough needs WebGL 2 with stencil support.');
  const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
  async function load(name,img=false){
-  const response=await fetch(name+'.bin'+(name==='clean'?'?v=4':''));
+  const response=await fetch(name+'.bin'+(name==='clean'?'?v=4':name==='features'?'?v=10':''));
   if(!response.ok)throw Error('Scan unavailable. Please retry in a moment.');
   const bytes=new Uint8Array(await response.arrayBuffer());
   const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:new TextEncoder().encode(name)},key,bytes.subarray(12));
