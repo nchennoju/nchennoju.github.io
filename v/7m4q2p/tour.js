@@ -71,7 +71,7 @@ async function openTour(){
  uniform sampler2D roomAtlas;
  // Project only photographs from the hall side onto this scan's framed wall.
  // The ordinary room atlas merges samples from both sides of thin partitions.
- uniform vec4 wallStart;
+ uniform bool bareWall;
  vec3 hallPaint(){
    vec3 sum=vec3(0.);
    float total=0.;
@@ -88,13 +88,13 @@ async function openTour(){
    }
    // Extend paint from a bare section of this same wall where no view overlaps.
    vec2 tile=vec2(mod(cameras[3].w,grid.x),floor(cameras[3].w/grid.x));
-   vec3 paint=textureLod(photos,(tile+vec2(.19,.53))/grid,0.).rgb;
+   vec3 paint=textureLod(photos,(tile+(bareWall?vec2(.64,.44):vec2(.19,.53)))/grid,0.).rgb;
    return mix(paint,sum/max(.0001,total),smoothstep(.0,.5,total));
  }
  out vec4 result;
  void main(){
   if(layer==4){
-    if(dot(pos,wallStart.xyz)<wallStart.w)discard;
+
     result=vec4(hallPaint(),1.);return;
   }
   vec3 base=layer==3?texture(roomAtlas,uv).rgb*vec3(.915,1.105,1.443):color;
@@ -319,32 +319,49 @@ async function openTour(){
  path.onchange=()=>path.blur();
  const reset=()=>{go(Number(new URLSearchParams(location.search).get("frame"))||1118);clock=meta.path[+path.value][0];zoom=1;magnify(1);if(!planBox.hidden)$('#mapFit').click()};
  $('#home').onclick=()=>{explore();reset()};reset();
- // This tour's panel at index 8 runs along the picture wall.
- // Restrict the repair to the hallway side, from the trim to the door jamb.
- const wallSources=[469,304,370,486].map(frame=>meta.views.findIndex(v=>v.index===frame));
- function hallPanel(){
-   const panel=8,start=panel*12;
-   if(!shell||wallSources.includes(-1)||shell.v.length<start+12)return;
-   const n=shell.bounds.axes[0],a=shell.v.slice(start,start+3),b=shell.v.slice(start+3,start+6);
-   const dot=(p,q)=>p.reduce((s,x,i)=>s+x*q[i],0);
-   if(dot(eye,n)<=dot(a,n)+.0008)return;
-   const ab=b.map((x,i)=>x-a[i]),axis=ab.map(x=>x/dot(ab,ab));
+ // Scan-specific trim limits on the two sides of the corridor. Build
+ // separate, continuous quads so a false lintel cannot reveal the rug.
+ const dot=(p,q)=>p.reduce((sum,x,i)=>sum+x*q[i],0);
+ function partition(first,last,from,to,side,frames){
+   const ids=frames.map(frame=>meta.views.findIndex(v=>v.index===frame));
+   if(!shell||ids.includes(-1)||shell.v.length<(last+1)*12)return null;
+   const {axes,low,high}=shell.bounds;
+   const n=axes[0].map(x=>side*x),up=axes[2];
+   const a=shell.v.slice(first*12,first*12+3),b=shell.v.slice(last*12+3,last*12+6);
+   const corner=(t,z)=>a.map((x,i)=>x+t*(b[i]-x)+(z-dot(a,up))*up[i]);
+   const vertices=[corner(from,low[2]),corner(to,low[2]),corner(from,high[2]),corner(to,high[2])];
+   const vao=gl.createVertexArray();
+   gl.bindVertexArray(vao);
+   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices.flat()),gl.STATIC_DRAW);
+   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+   gl.bindVertexArray(null);
+   return {vao,n,offset:dot(a,n),ids,side};
+ }
+ const partitions=[
+   partition(8,8,.313,1,1,[469,304,370,486]),
+   partition(16,17,.004,.64,-1,[644,599,733,616])
+ ].filter(Boolean);
+ function hallPanel({vao,n,offset,ids,side}){
+   const distance=dot(eye,n)-offset;
+   if(distance<=.0008)return;
    const cameras=[],rotations=[];
-   for(const id of wallSources){
+   for(const id of ids){
      const v=meta.views[id];cameras.push(...v.center,id);
      for(let j=0;j<3;j++)for(let k=0;k<3;k++)rotations.push(v.rotation[k][j]);
    }
    gl.uniform4fv(loc('cameras[0]'),cameras);
    gl.uniformMatrix3fv(loc('rotations[0]'),false,rotations);
-   gl.uniform4f(loc('wallStart'),...axis,dot(a,axis)+.313);
+   gl.uniform1f(loc('scale'),1);
+   gl.uniform1i(loc('bareWall'),side<0);
    // Hide protruding fragments only inside the panel. Apply a plane-normal
    // offset in clip space to keep the seal consistent at grazing angles.
-   const distance=dot(eye,n)-dot(a,n),inset=Math.min(.034,.65*distance);
+   const inset=Math.min(.034,.65*distance);
    gl.uniform1f(loc('hallBias'),.0016*inset/(distance-inset));
    gl.uniform1i(loc('layer'),4);
    gl.uniform1i(loc('shellPass'),false);
-   gl.bindVertexArray(objects[3]);
-   gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_INT,panel*24);
+   gl.bindVertexArray(vao);
+   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
    gl.uniform1f(loc('hallBias'),0);
  }
  function draw(){
@@ -377,7 +394,7 @@ async function openTour(){
     gl.uniform1i(loc('layer'),i);gl.uniform1f(loc('scale'),meta[name][0]);
     gl.drawElements(gl.TRIANGLES,meta[name][1],gl.UNSIGNED_INT,0);
    });
-   if(isClean)hallPanel();
+   if(isClean)partitions.forEach(hallPanel);
  }
 
  function constrain(){
