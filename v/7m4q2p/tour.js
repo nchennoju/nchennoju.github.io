@@ -30,6 +30,7 @@ async function openTour(){
  layout(location=1)in vec3 rgb;
  layout(location=2)in vec2 coord;
  uniform float scale;
+ uniform bool shellPass;
  uniform vec3 eye;
  uniform vec4 angle;
  uniform vec2 lens;
@@ -40,7 +41,9 @@ async function openTour(){
    vec3 v=pos-eye;
    float side=dot(v.xy,angle.xy),ahead=dot(v.xy,vec2(angle.y,-angle.x));
    float depth=angle.z*ahead-angle.w*v.z;
-   gl_Position=vec4(vec2(side,-angle.z*v.z-angle.w*ahead)*lens,depth*1.0002-.0016,depth);
+   // Give measured surfaces close to the plane priority over fitted walls.
+   float bias=shellPass && depth>0. ? .0016*min(.22,.012/(depth+.012)) : 0.;
+   gl_Position=vec4(vec2(side,-angle.z*v.z-angle.w*ahead)*lens,depth*1.0002-.0016+bias,depth);
  }`));
  gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,`#version 300 es
  precision highp float;
@@ -53,31 +56,7 @@ async function openTour(){
  uniform mat3 rotations[4];
  uniform int layer;
  uniform bool clean;
- uniform sampler2D roomAtlas, sceneRGB;
- vec3 continueEdges(vec3 base,float photo){
-   ivec2 size=textureSize(sceneRGB,0);
-   ivec2 pixel=ivec2(gl_FragCoord.xy);
-   vec3 sum=vec3(0.);
-   float total=0.,nearest=200.;
-   for(int j=0;j<8;j++){
-     vec2 dir=vec2(cos(float(j)*.785398),sin(float(j)*.785398));
-     for(int k=0;k<8;k++){
-       float r=float(1<<k);
-       ivec2 p=pixel+ivec2(round(dir*r));
-       if(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,size)))break;
-       vec3 sampleRGB=texelFetch(sceneRGB,p,0).rgb;
-       if(sampleRGB.r>.997&&sampleRGB.g<.003&&sampleRGB.b>.997)continue;
-       float w=1./(1.+r*r);
-       w/=1.+2.*length(sampleRGB-base);
-       sum+=w*sampleRGB;
-       total+=w;nearest=min(nearest,r);
-       break;
-     }
-   }
-   if(total<=0.)return base;
-   float blend=mix(.95,.68,smoothstep(1.,135.,nearest))*(1.-photo);
-   return mix(base,sum/total,blend);
- }
+ uniform sampler2D roomAtlas;
  out vec4 result;
  void main(){
   vec3 base=layer==3?texture(roomAtlas,uv).rgb*vec3(.915,1.105,1.443):color;
@@ -97,23 +76,20 @@ async function openTour(){
     float dist=length(eye-cameras[i].xyz),eps=.012+.035*z;
     float conf=(1.-smoothstep(.40,.49,edge))*smoothstep(.80,.995,dot(ray,normalize(d)))*
       (1.-smoothstep(.05,.36,dist))*(1.-smoothstep(eps,2.*eps,abs(z-cam.z)));
-    if(clean){
+    if(clean && layer!=3){
       float angleMatch=smoothstep(.91,.998,dot(ray,normalize(d)));
       float nearView=1.-smoothstep(.015,.18,dist);
       conf=max(conf,angleMatch*nearView*(1.-smoothstep(.415,.49,edge)));
     }
-    if(layer==3){
-      float coverage=1.-smoothstep(.47,.49,edge);
-      float close=1.-smoothstep(.022,.13,dist);
-      conf=max(conf,close*coverage*smoothstep(.85,.993,dot(ray,normalize(d))));
-    }
+    // A photograph of the next room cannot be projected onto this wall.
+    if(layer==3 && (z<=0. || abs(z-cam.z)>.012+.05*cam.z))continue;
     float weight=pow(conf,4.)/(.0004+dist*dist);
     sum+=textureLod(photos,st,0.).rgb*weight;
     total+=weight;best=max(best,conf);
    }
    float trust=smoothstep(.09,.88,best);
    if(total>.00001)base=mix(base,sum/total,trust);
-   if(layer==3)base=continueEdges(base,trust);
+
   }
   result=vec4(base,1.);
  }`));
@@ -130,28 +106,24 @@ async function openTour(){
  if(!shell?.texture){shell=null;$('#cleanBox').hidden=true}
  if(shell)groups.push('clean');
  if(shell)meta.clean=[shell.v.reduce((s,v)=>Math.max(s,Math.abs(v)),1),shell.v.length/2];
+ let mapVertices,renderMap;
  const objects=[];
- const edgeTexture=gl.createTexture();
-function captureEdges(){
- gl.activeTexture(gl.TEXTURE0+7);
- gl.bindTexture(gl.TEXTURE_2D,edgeTexture);
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
- gl.copyTexImage2D(gl.TEXTURE_2D,0,gl.RGBA,0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,0);
- gl.uniform1i(loc('sceneRGB'),7);
- gl.activeTexture(gl.TEXTURE0);
-}
  async function geometry(){
   for(const name of groups){
    const vao=gl.createVertexArray();objects.push(vao);
    const names=[name+'v',name+'c',name+'f'];
    if(name==='main')names.push('uv');
+   if(name==='clean'){
+     supportedWalls(shell,mapVertices,meta.main[0]/32767,meta.path);
+     meta.clean[1]=shell.v.length/2;
+   }
    const blocks=name==='clean' ? [
      Int16Array.from(shell.v,x=>Math.round(x*32767/meta.clean[0])),
      Uint8Array.from(shell.c),
      Uint32Array.from({length:meta.clean[1]},(_,j)=>Math.floor(j/6)*4+[0,1,2,0,2,3][j%6]),
      Int16Array.from(shell.texture.uv,x=>Math.round(x*32767))
    ] : await Promise.all(names.map(n=>load(n)));
+   if(name==='main'&&shell)mapVertices=new Int16Array(blocks[0]);
    gl.bindVertexArray(vao);
    blocks.forEach((data,i)=>{
     const target=i===2?gl.ELEMENT_ARRAY_BUFFER:gl.ARRAY_BUFFER;
@@ -202,6 +174,24 @@ function captureEdges(){
   go(u<.5?lo:hi);
   eye=[x,y,z];yaw=Math.atan2(h,-j);pitch=-Math.asin(clamp(k,-1,1));
  }
+ const mapButton=$('#mapTab'),planBox=$('#planBox');
+ mapButton.hidden=!shell;
+ function showPlan(open){
+  if(open){explore();pause()}
+  planBox.hidden=!open;
+  $('main').classList.toggle('mapping',open);
+  mapButton.classList.toggle('active',open);
+  mapButton.setAttribute('aria-pressed',String(open));
+  mapButton.textContent=open?'Back to 3D':'Floor map';
+  if(open&&!renderMap){
+   renderMap=floorPlan(shell,mapVertices,meta.main[0]/32767,meta.path,i=>{
+    path.value=i;path.oninput();
+   });
+   mapVertices=null;
+  }
+  dirty=true;
+ }
+ mapButton.onclick=()=>showPlan(planBox.hidden);
  function controls(){
   const watching=mode==='movie';
   video.hidden=!watching||!video.src;
@@ -220,6 +210,7 @@ function captureEdges(){
   stop();mode='';controls();dirty=true;
  }
  async function play(next){
+  if(!planBox.hidden)showPlan(false);
   const toggle=next===mode&&(running||loading);
   stop();if(toggle)return;
   if(clock>=end-.02)clock=0;
@@ -256,8 +247,8 @@ function captureEdges(){
   anchor=performance.now()-clock*1000;
  };
  path.onchange=()=>path.blur();
- const reset=()=>{go(Number(new URLSearchParams(location.search).get("frame"))||1118);zoom=1;magnify(1)};
- $('#home').onclick=()=>{explore();clock=0;reset()};reset();
+ const reset=()=>{go(Number(new URLSearchParams(location.search).get("frame"))||1118);clock=meta.path[+path.value][0];zoom=1;magnify(1);if(!planBox.hidden)$('#mapFit').click()};
+ $('#home').onclick=()=>{explore();reset()};reset();
  function draw(){
    const ratio=Math.min(devicePixelRatio,1.6,1280/Math.max(innerWidth,innerHeight));
    const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio);
@@ -281,9 +272,10 @@ function captureEdges(){
    gl.uniform1i(loc('clean'),isClean);
    groups.forEach((name,i)=>{
     if((isClean&&i===2)||(!isClean&&i===3))return;
-    if(i===3)captureEdges();
+    // Stencil coverage alone cannot distinguish a wall from geometry behind it.
+    gl.uniform1i(loc('shellPass'),i===3);
     gl.bindVertexArray(objects[i]);
-    gl.stencilMask(1<<i);gl.stencilFunc(i?gl.EQUAL:gl.ALWAYS,1<<i,(1<<i)-1);
+    gl.stencilMask(1<<i);gl.stencilFunc(i===3||i===0?gl.ALWAYS:gl.EQUAL,1<<i,(1<<i)-1);
     gl.uniform1i(loc('layer'),i);gl.uniform1f(loc('scale'),meta[name][0]);
     gl.drawElements(gl.TRIANGLES,meta[name][1],gl.UNSIGNED_INT,0);
    });
@@ -347,7 +339,12 @@ function captureEdges(){
  $('#resume').onclick=()=>$('#help').hidden=true;
  window.onkeydown=e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
-  if(e.code==='Escape')$('#help').hidden=true;
+  if(e.code==='Escape'){
+   if(!$('#help').hidden)$('#help').hidden=true;
+   else if(!planBox.hidden)showPlan(false);
+   return;
+  }
+  if(!planBox.hidden)return;
   if(!$('#help').hidden)return;
   if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();if(!e.repeat)play(mode||'movie');return}
   if(['ArrowUp','ArrowDown','KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ShiftLeft'].includes(e.code)){
@@ -373,7 +370,7 @@ function captureEdges(){
    eye[0]+=speed*(f*Math.sin(yaw)+r*Math.cos(yaw));
    eye[1]+=speed*(r*Math.sin(yaw)-f*Math.cos(yaw));eye[2]-=speed*u;dirty=true;
   }
-  if(dirty&&video.hidden){constrain();draw();dirty=false}
+  if(dirty&&video.hidden){constrain();if(planBox.hidden)draw();else renderMap(eye,yaw);dirty=false}
   requestAnimationFrame(tick);
  }
  $('section').hidden=true;$('main').hidden=false;tick(performance.now());
