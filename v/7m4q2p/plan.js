@@ -1,12 +1,30 @@
 'use strict';
 // All plan geometry comes from the unlocked scene in memory.
-function floorPlan(shell,atlas,path,seek){
+function floorPlan(shell,atlas,path,seek,items=[],jump=seek){
  const surface=document.querySelector('#plan'),ctx=surface.getContext('2d')
  const {axes,low,high}=shell.bounds
  const dot=(p,a)=>p[0]*a[0]+p[1]*a[1]+p[2]*a[2]
  const project=p=>[dot(p,axes[0])-low[0],high[1]-dot(p,axes[1])]
  const width=high[0]-low[0],height=high[1]-low[1]
  const route=path.map(row=>project(row.slice(1,4)))
+ const pins=items.map(item=>({item,point:project(item.center)}))
+ const menu=document.querySelector('#openings'),dialog=document.querySelector('#evidence')
+ function review(item){
+   const [x,y,w,h]=item.box
+   dialog.querySelector('img').src='data:image/jpeg;base64,'+item.jpeg
+   Object.assign(dialog.querySelector('i').style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'})
+   dialog.querySelector('p').textContent=item.id+' / Possible '+item.kind+' · '+item.views+' views · '+Math.floor(item.time/60)+':'+String(Math.floor(item.time%60)).padStart(2,'0')
+   document.querySelector('#jump').onclick=()=>{dialog.close();jump(item.index)}
+   document.querySelector('#dismiss').onclick=()=>dialog.close()
+   dialog.showModal()
+ }
+ menu.hidden=!items.length
+ items.forEach(item=>menu.add(new Option(item.id+' / '+item.kind,item.id)))
+ menu.onchange=()=>{
+   const item=items.find(item=>item.id===menu.value)
+   menu.selectedIndex=0
+   if(item)review(item)
+ }
  const walls=[]
  for(let k=72;k<shell.v.length;k+=12){
    const a=shell.v.slice(k,k+3),b=shell.v.slice(k+3,k+6)
@@ -42,6 +60,15 @@ function floorPlan(shell,atlas,path,seek){
      line(wall,'#94f5d8',Math.max(2,unit*.006))
    }
    line(route,'#071523',4);line(route,'#ffbf68',1.9)
+   for(const {point,item} of pins){
+     ctx.save();ctx.translate(...point);ctx.rotate(-angle);ctx.scale(1/unit,1/unit)
+     ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2)
+     ctx.fillStyle=item.kind==='door'?'#ffc981':'#97dfff';ctx.fill()
+     ctx.lineWidth=2;ctx.strokeStyle='#081725';ctx.stroke()
+     ctx.fillStyle='#081725';ctx.textAlign='center';ctx.textBaseline='middle'
+     ctx.font='bold 11px system-ui';ctx.fillText(item.id,0,0)
+     ctx.restore()
+   }
    const [x,y]=project(eye),f=[Math.sin(yaw),-Math.cos(yaw),0]
    ctx.translate(x,y);ctx.rotate(Math.atan2(-dot(f,axes[1]),dot(f,axes[0])))
    ctx.scale(1/unit,1/unit)
@@ -79,6 +106,12 @@ function floorPlan(shell,atlas,path,seek){
  surface.onpointerup=e=>{
    if(overlay.checked&&tap&&matrix&&pointers.has(e.pointerId)){
      const dpr=Math.min(devicePixelRatio,2)
+     let hit=null,best=18
+     for(const {item,point:[x,y]} of pins){
+       const p=matrix.transformPoint({x,y}),d=Math.hypot(p.x/dpr-tap[0],p.y/dpr-tap[1])
+       if(d<best){hit=item;best=d}
+     }
+     if(hit){tap=null;pointers.delete(e.pointerId);review(hit);return}
      let nearest=22,index=-1
      route.forEach(([x,y],i)=>{
        const v=matrix.transformPoint({x,y}),dist=Math.hypot(v.x/dpr-tap[0],v.y/dpr-tap[1])

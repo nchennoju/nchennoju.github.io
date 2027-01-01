@@ -23,6 +23,9 @@ async function openTour(){
   if(img)return new Blob([raw],{type:name.endsWith('jpg')?'image/jpeg':'image/png'});
   return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
  }
+ let fixtures=[];
+ try{fixtures=JSON.parse(new TextDecoder().decode(await load('features')))}
+ catch{console.warn('Opening estimates unavailable');bar.max=15}
  const meta=JSON.parse(new TextDecoder().decode(await load('meta')));
  const prog=gl.createProgram();
  gl.attachShader(prog,shader(gl.VERTEX_SHADER,`#version 300 es
@@ -256,7 +259,7 @@ async function openTour(){
   if(open&&!renderMap){
    renderMap=floorPlan(shell,overheadImage(),meta.path,i=>{
     path.value=i;path.oninput();
-   });
+   },fixtures,i=>{showPlan(false);go(i);clock=meta.path[i][0]});
    mapVertices=null;
   }
   dirty=true;
