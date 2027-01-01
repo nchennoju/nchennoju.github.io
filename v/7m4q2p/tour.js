@@ -13,7 +13,7 @@ async function openTour(){
  if(!gl||!gl.getContextAttributes().stencil)throw Error('This walkthrough needs WebGL 2 with stencil support.');
  const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
  async function load(name,img=false){
-  const response=await fetch(name+'.bin');
+  const response=await fetch(name+'.bin'+(name==='clean'?'?v=4':''));
   if(!response.ok)throw Error('Scan unavailable. Please retry in a moment.');
   const bytes=new Uint8Array(await response.arrayBuffer());
   const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:new TextEncoder().encode(name)},key,bytes.subarray(12));
@@ -53,9 +53,34 @@ async function openTour(){
  uniform mat3 rotations[4];
  uniform int layer;
  uniform bool clean;
+ uniform sampler2D roomAtlas, sceneRGB;
+ vec3 continueEdges(vec3 base,float photo){
+   ivec2 size=textureSize(sceneRGB,0);
+   ivec2 pixel=ivec2(gl_FragCoord.xy);
+   vec3 sum=vec3(0.);
+   float total=0.,nearest=200.;
+   for(int j=0;j<8;j++){
+     vec2 dir=vec2(cos(float(j)*.785398),sin(float(j)*.785398));
+     for(int k=0;k<8;k++){
+       float r=float(1<<k);
+       ivec2 p=pixel+ivec2(round(dir*r));
+       if(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,size)))break;
+       vec3 sampleRGB=texelFetch(sceneRGB,p,0).rgb;
+       if(sampleRGB.r>.997&&sampleRGB.g<.003&&sampleRGB.b>.997)continue;
+       float w=1./(1.+r*r);
+       w/=1.+2.*length(sampleRGB-base);
+       sum+=w*sampleRGB;
+       total+=w;nearest=min(nearest,r);
+       break;
+     }
+   }
+   if(total<=0.)return base;
+   float blend=mix(.95,.68,smoothstep(1.,135.,nearest))*(1.-photo);
+   return mix(base,sum/total,blend);
+ }
  out vec4 result;
  void main(){
-  vec3 base=color;
+  vec3 base=layer==3?texture(roomAtlas,uv).rgb*vec3(.915,1.105,1.443):color;
   if(layer==0 && uv.x>=0.)base=texture(atlas,uv).rgb;
   if(layer!=2){
    vec3 sum=vec3(0.),ray=normalize(pos-eye);
@@ -77,11 +102,18 @@ async function openTour(){
       float nearView=1.-smoothstep(.015,.18,dist);
       conf=max(conf,angleMatch*nearView*(1.-smoothstep(.415,.49,edge)));
     }
+    if(layer==3){
+      float coverage=1.-smoothstep(.47,.49,edge);
+      float close=1.-smoothstep(.022,.13,dist);
+      conf=max(conf,close*coverage*smoothstep(.85,.993,dot(ray,normalize(d))));
+    }
     float weight=pow(conf,4.)/(.0004+dist*dist);
     sum+=textureLod(photos,st,0.).rgb*weight;
     total+=weight;best=max(best,conf);
    }
-   if(total>.00001)base=mix(base,sum/total,smoothstep(.09,.88,best));
+   float trust=smoothstep(.09,.88,best);
+   if(total>.00001)base=mix(base,sum/total,trust);
+   if(layer==3)base=continueEdges(base,trust);
   }
   result=vec4(base,1.);
  }`));
@@ -95,9 +127,20 @@ async function openTour(){
  catch{ $('#clean').disabled=true;$('#clean').closest('label').hidden=true; }
 
  const groups=['main','fill','walls'];
+ if(!shell?.texture){shell=null;$('#cleanBox').hidden=true}
  if(shell)groups.push('clean');
  if(shell)meta.clean=[shell.v.reduce((s,v)=>Math.max(s,Math.abs(v)),1),shell.v.length/2];
  const objects=[];
+ const edgeTexture=gl.createTexture();
+function captureEdges(){
+ gl.activeTexture(gl.TEXTURE0+7);
+ gl.bindTexture(gl.TEXTURE_2D,edgeTexture);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+ gl.copyTexImage2D(gl.TEXTURE_2D,0,gl.RGBA,0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,0);
+ gl.uniform1i(loc('sceneRGB'),7);
+ gl.activeTexture(gl.TEXTURE0);
+}
  async function geometry(){
   for(const name of groups){
    const vao=gl.createVertexArray();objects.push(vao);
@@ -106,7 +149,8 @@ async function openTour(){
    const blocks=name==='clean' ? [
      Int16Array.from(shell.v,x=>Math.round(x*32767/meta.clean[0])),
      Uint8Array.from(shell.c),
-     Uint32Array.from({length:meta.clean[1]},(_,j)=>Math.floor(j/6)*4+[0,1,2,0,2,3][j%6])
+     Uint32Array.from({length:meta.clean[1]},(_,j)=>Math.floor(j/6)*4+[0,1,2,0,2,3][j%6]),
+     Int16Array.from(shell.texture.uv,x=>Math.round(x*32767))
    ] : await Promise.all(names.map(n=>load(n)));
    gl.bindVertexArray(vao);
    blocks.forEach((data,i)=>{
@@ -120,7 +164,8 @@ async function openTour(){
   }
  }
  async function texture(n,name,unit){
-  const blob=await load(name,true),im=await createImageBitmap(blob,{colorSpaceConversion:'none'});
+  const blob=unit===6?new Blob([Uint8Array.from(atob(shell.texture.jpeg),x=>x.charCodeAt(0))],{type:'image/jpeg'}):await load(name,true);
+  const im=await createImageBitmap(blob,{colorSpaceConversion:'none'});
   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -128,7 +173,7 @@ async function openTour(){
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
   gl.uniform1i(loc(n),unit);im.close();
  }
- await Promise.all([geometry(),texture('atlas','atlas.jpg',0),texture('photos','rgb.jpg',1),texture('depths','depth.png',2)]);
+ await Promise.all([geometry(),shell&&texture('roomAtlas','',6),texture('atlas','atlas.jpg',0),texture('photos','rgb.jpg',1),texture('depths','depth.png',2)]);
  if(gl.getError()!==0)throw Error('Insufficient graphics memory. Close other tabs and reload.');
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.STENCIL_TEST);
  gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE);
@@ -218,6 +263,8 @@ async function openTour(){
    const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio);
    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
    gl.viewport(0,0,w,h);gl.stencilMask(255);
+   const isClean=!!shell&&$('#clean').checked;
+   if(isClean)gl.clearColor(1,0,1,1);else gl.clearColor(.043,.075,.11,1);
    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
    const co=Math.cos(yaw),si=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
    gl.uniform3fv(loc('eye'),eye);gl.uniform4f(loc('angle'),co,si,cp,sp);
@@ -231,10 +278,10 @@ async function openTour(){
     for(let j=0;j<3;j++)for(let m=0;m<3;m++)rots.push(v.rotation[m][j]);
    }
    gl.uniform4fv(loc('cameras[0]'),eyes);gl.uniformMatrix3fv(loc('rotations[0]'),false,rots);
-   const isClean=!!shell&&$('#clean').checked;
    gl.uniform1i(loc('clean'),isClean);
    groups.forEach((name,i)=>{
     if((isClean&&i===2)||(!isClean&&i===3))return;
+    if(i===3)captureEdges();
     gl.bindVertexArray(objects[i]);
     gl.stencilMask(1<<i);gl.stencilFunc(i?gl.EQUAL:gl.ALWAYS,1<<i,(1<<i)-1);
     gl.uniform1i(loc('layer'),i);gl.uniform1f(loc('scale'),meta[name][0]);
