@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src blob: data:; base-uri 'none'; form-action 'none'"><title>Atlas • Surface explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090f19;color:#ebf1fc;font:14px system-ui;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer{position:fixed;left:3vw;right:3vw;display:flex;align-items:center;gap:10px;flex-wrap:wrap;pointer-events:none}
+header{top:4vh}footer{bottom:4vh;color:#acc0d6}strong{font-size:21px;letter-spacing:-.7px}b{color:#61ebcb}button,label{font:inherit;background:#101e30ef;color:white;border:1px solid #35475f;padding:9px 14px;border-radius:9px;pointer-events:auto;cursor:pointer}button:hover,button.active{color:#81ffe5;border-color:#54d5bd;background:#143439}input{accent-color:#61ebcb}
+#stats{margin-right:auto;color:#afc6df;padding:6px;background:#090f19bf}#help{margin-right:auto}#warning{position:absolute;top:45%;text-align:center;width:100%}
+#markers{position:fixed;inset:0;pointer-events:none}.spot{position:absolute;transform:translate(-50%,-50%);padding:0;border-radius:50%;width:19px;height:19px;line-height:16px;font-weight:bold;box-shadow:0 0 0 4px #14182155;pointer-events:auto}
+.gap{color:#fff;background:#bb3649;border-color:#ff9b95}.thin{background:#ffc057;color:#3c2613;border-color:#ffe1a3}.pin{background:#82dcff;color:#10273c;width:24px;height:24px}
+#tools{position:fixed;left:3vw;top:13vh;width:218px;padding:14px;background:#0d1829ec;border:1px solid #314559;border-radius:14px;font-size:13px;line-height:1.55}
+#tools label{padding:0;border:none;background:none}#updates button,#updates a,#updates .add{display:block;width:100%;margin:8px 0;padding:7px;background:#1a3344;color:#7bf6d5;border-radius:7px;text-align:center;box-sizing:border-box;text-decoration:none}
+#status,#counts{color:#aec8dc;font-size:12px;overflow-wrap:anywhere}#capture{width:100%}
+#tools:has(#coverage:not(:checked)) .legend{display:none}
+@media(max-width:820px){#tools{top:19vh;width:176px;max-height:52vh;overflow:auto}}
+#radar,#walking,#aim,#keys{display:none}
+.walking #tools,.walking #markers,.walking footer{display:none}
+.walking #radar{display:block;position:fixed;right:3vw;bottom:4vh;width:min(22vw,175px);height:auto;background:#081624df;border:1px solid #486778;border-radius:12px;cursor:crosshair}
+.walking #aim{display:block;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:6px;height:6px;border-radius:50%;background:white;box-shadow:0 0 0 2px #0009;pointer-events:none}
+.walking #keys{display:block;position:fixed;bottom:4vh;left:3vw;max-width:65vw;line-height:1.8;background:#091624e8;border-radius:12px;padding:12px 18px;pointer-events:none}
+.walking #walking{display:block;color:#88fce4}
+canvas:focus{outline:none}
+#tools:has(#updates:not([hidden])){width:min(276px,42vw);max-height:71vh;overflow:auto}
+#updates [hidden]{display:none!important}
+#updates #videos{background:#65e6cb;color:#092335;font-weight:700;padding:11px}
+#updates button:disabled{opacity:.5;cursor:wait}
+#hintPhoto,#meter{width:100%;border-radius:7px;accent-color:#65e6cb}
+#batch,#guideText{overflow-wrap:anywhere;color:#dbeaff}
+#updates .muted{font-size:12px;color:#a9c2d7}
+.spot.chosen{outline:3px solid #60ffe0;z-index:1}
+
+#back{pointer-events:auto;text-decoration:none;background:#8de9d4;color:#092128;border-radius:12px;padding:9px 12px;font-weight:700}
+#stick{display:none}
+@media(pointer:coarse),(max-width:850px){
+.walking #keys,header strong,#stats,footer{display:none!important}
+header{top:10px;gap:4px}header button,#back{padding:8px 6px;font-size:12px}
+#layers{top:58px!important;max-width:94vw}#layers select{max-width:90vw}
+.walking #stick{position:fixed;display:grid;place-items:center;left:5vw;bottom:6vh;width:108px;height:108px;touch-action:none;border-radius:50%;background:#091624bd;border:1px solid #aac8db}
+#stick i{width:43px;height:43px;background:#8be6d6b8;border:2px solid #defff8;border-radius:50%}
+}
+</style>
+<canvas tabindex="0" aria-label="3D model"></canvas>
+<canvas id="radar" width="320" height="320" title="Click a mapped spot to move there"></canvas>
+<div id="aim"></div><div id="keys"><b>W A S D</b> Move &nbsp; · &nbsp; Shift Run &nbsp; · &nbsp; F Walk / Fly &nbsp; · &nbsp; R Respawn
+<span id="detailHelp" hidden> · V Detail · [ ] Captured views</span><span id="walking"></span></div><div id="markers"></div>
+<section id="tools"><label><input type="checkbox" id="coverage"> Review coverage</label>
+<div class="legend"><strong style="color:#ff8488;font-size:15px">! </strong> Likely gap<br><b style="color:#ffc057">+ </b> Thin coverage<br><span id="counts"></span></div>
+<div id="updates" hidden>
+<hr style="border:0;border-top:1px solid #35475f">
+<b>Fill gaps with video</b>
+<div id="guideText">Pick a marker for a reference photo, or add a clip anywhere on this map.</div>
+<img id="hintPhoto" hidden alt="Estimated area in original video">
+<div class="muted">Start in a familiar view. Step sideways slowly past the weak spot. Keep the same lens and zoom.</div>
+<button id="videos">Choose local videos</button>
+<progress id="meter" hidden max="1"></progress>
+<div id="batch" role="status"></div>
+<label>Compare <select id="compare" style="background:#172938;color:white;padding:5px">
+<option value="all">Updated map</option><option value="new">Highlight additions</option><option value="base">Original only</option></select></label>
+<button id="cancelBatch" hidden>Stop after current frame</button>
+<button id="pinTarget" hidden>Save note here</button>
+<button id="clearTarget" hidden>Clear marker</button>
+<label class="add">Add photos or browser clips<input id="photos" type="file" multiple accept="image/*,video/*" hidden></label>
+<button id="camera">Live camera</button><video hidden muted playsinline id="capture"></video>
+<a href="combined.ply" download="combined.ply">Export combined PLY</a><button id="end">End session</button></div>
+<div id="status">Select a marker for guidance.</div></section><header><a id="back">← Report</a><strong><b>ATLAS</b> &nbsp; Surface explorer</strong><span id="stats"></span>
+<button id="walk">Walk</button><button id="orbit">Orbit</button><button id="top">Plan view</button><button id="points">Points</button><button id="reset">Reset</button></header>
+<footer><label id="sourcesBox" hidden title="Primary texture source. Gray areas use vertex colors."><input type="checkbox" id="showSources"> Sources · <b>GoPro</b> / <span style="color:#ffb45c">Phone</span></label><label id="detailBox" hidden><input type="checkbox" id="detailOn" checked> Walk detail</label><label id="viewToggle" hidden><input type="checkbox" id="viewBlend" checked> View blend</label><label id="photoToggle" hidden><input type="checkbox" id="photoskin" checked> Photo projection</label><label id="balanceBox" hidden>Cooler light <input id="balance" type="range" min="0" max="100" value="90"></label>
+<label id="liftBox" hidden>Shadows <input id="lift" type="range" min="0" max="100" value="50"></label>
+<span id="help">Drag to orbit · Shift + drag to pan · Scroll to zoom</span><label><input type="checkbox" id="route" checked> Camera path</label><label><input type="checkbox" id="clay"> Clay shading</label></footer>
+<div id="warning"></div>
+<div id="stick"><i></i></div><div id="loading" role="status" style="background:#091624;color:#94f5d8;position:fixed;inset:0;z-index:20;padding:12vh 8vw;font:18px system-ui">Opening private comparison…</div><script src="unlock.js?v=14"></script><script src="fusion.js?v=14"></script></html>
