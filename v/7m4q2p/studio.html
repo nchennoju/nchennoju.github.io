@@ -86,4 +86,16 @@ body.styled{max-width:1500px;padding:16px 3vw;background:#09111a;color:#e8edf3}
  #editor input,#editor select{font-size:16px}
  #hud{font-size:11px;padding:6px}
 }
-</style><script src="three.min.js?v=11"></script><script src="studio.js?v=11"></script></body></html>
+
+.walking #hud{top:10px;bottom:auto;left:10px;max-width:85%;font-size:11px}
+#walkPad{position:absolute;inset:auto 0 14px;display:flex;align-items:end;justify-content:space-between;padding:0 14px;pointer-events:none}
+#walkPad[hidden]{display:none}
+#walkStick,#lift{border:1px solid #eef7ff50;background:#091b29b8;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+#walkStick{width:clamp(86px,23vw,128px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+#walkStick div{width:42%;aspect-ratio:1;background:#94e2cccc;border:2px solid #d8fff0;border-radius:50%}
+#lift{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:7px;border-radius:23px;text-align:center}
+#lift button{width:42px;height:42px;background:#0a1722c9;border:1px solid #ffffff38;border-radius:50%;color:white;font:22px system-ui;padding:0;touch-action:none}
+#lift span{grid-column:span 2;color:#89ddc7;font:12px monospace}
+.walking:not(.planning) main canvas#studioCanvas{height:clamp(270px,calc(100dvh - 250px),86dvh)}
+
+</style><script src="three.min.js?v=11"></script><script src="studio.js?v=12"></script></body></html>

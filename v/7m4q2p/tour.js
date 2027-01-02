@@ -97,6 +97,7 @@ async function openTour(){
  }
  out vec4 result;
  void main(){
+  if(layer==5){result=vec4(color,1.);return;}
   if(layer==4){
 
     result=vec4(hallPaint(),1.);return;
@@ -326,6 +327,66 @@ async function openTour(){
  // Scan-specific trim limits on the two sides of the corridor. Build
  // separate, continuous quads so a false lintel cannot reveal the rug.
  const dot=(p,q)=>p.reduce((sum,x,i)=>sum+x*q[i],0);
+// Build immutable backing panels from the original design, never from a planning edit.
+function backingPanels(gl,design,transform=p=>p){
+ const {items,origin,scale,axes}=design,vertices=[]
+ for(const wall of items.filter(o=>o.kind==='wall'&&o.source!=='Inferred return')){
+   const angle=wall.turn*Math.PI/180
+   const rgb=wall.color.match(/[a-f0-9]{2}/ig).map(h=>parseInt(h,16)/255)
+   function vertex(u,y){
+     const local=[wall.x+u*Math.cos(angle),u*Math.sin(angle)-wall.z,y+wall.y]
+     const point=[0,1,2].map(j=>axes.reduce((sum,row,i)=>sum+row[j]*(origin[i]+local[i]/scale),0))
+     const light=.78+.15*y/wall.h
+     vertices.push(...transform(point),...rgb.map(c=>c*light))
+   }
+   function rect(l,r,b,t){
+     if(r<=l||t<=b)return
+     vertex(l,b);vertex(r,b);vertex(r,t);vertex(l,b);vertex(r,t);vertex(l,t)
+   }
+   let left=-wall.w/2
+   for(const o of items.filter(o=>o.parent===wall.id).sort((a,b)=>a.along-b.along)){
+     const l=o.along-o.w/2,r=o.along+o.w/2
+     rect(left,l,0,wall.h);rect(l,r,0,o.y);rect(l,r,o.y+o.h,wall.h)
+     left=r
+   }
+   rect(left,wall.w/2,0,wall.h)
+ }
+ const vao=gl.createVertexArray()
+ gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
+ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW)
+ for(const i of [0,1]){
+   gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12)
+ }
+ gl.bindVertexArray(null)
+ return ()=>{gl.bindVertexArray(vao);gl.drawArrays(gl.TRIANGLES,0,vertices.length/6)}
+}
+ // Recover a rigid similarity from two long independent baselines, then
+ // verify every camera center before allowing synthetic depth into Clean.
+ function register(data){
+   const src=data.cams.map(rows=>[0,1,2].map(j=>-rows.reduce((s,r)=>s+r[j]*r[3],0)))
+   const dst=meta.path.map(p=>p.slice(1,4))
+   const sub=(p,q)=>p.map((x,i)=>x-q[i]),len=v=>Math.hypot(...v)
+   const unit=v=>v.map(x=>x/len(v))
+   const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a]
+   const far=score=>src.reduce((best,p,i)=>score(p)>score(src[best])?i:best,0)
+   const a=far(p=>len(sub(p,src[0]))),line=sub(src[a],src[0])
+   const b=far(p=>len(cross(line,sub(p,src[0]))))
+   function basis(points){
+     const u=unit(sub(points[a],points[0])),w=unit(cross(u,sub(points[b],points[0])))
+     return [u,cross(w,u),w]
+   }
+   const from=basis(src),to=basis(dst),factor=len(sub(dst[a],dst[0]))/len(line)
+   const transform=p=>dst[0].map((x,j)=>x+factor*from.reduce((s,v,k)=>s+dot(v,sub(p,src[0]))*to[k][j],0))
+   if(src.length!==dst.length||!src.every((p,i)=>len(sub(transform(p),dst[i]))<.0001))return null
+   return backingPanels(gl,data.design,transform)
+ }
+ let studioData,backing
+ async function model(){
+   if(!studioData)studioData=JSON.parse(new TextDecoder().decode(await load('studio')))
+   return studioData
+ }
+ if(shell)try{backing=register(await model())}catch{console.warn('Synthetic wall backing unavailable')}
+
  function partition(first,last,from,to,side,frames){
    const ids=frames.map(frame=>meta.views.findIndex(v=>v.index===frame));
    if(!shell||ids.includes(-1)||shell.v.length<(last+1)*12)return null;
@@ -398,6 +459,13 @@ async function openTour(){
     gl.uniform1i(loc('layer'),i);gl.uniform1f(loc('scale'),meta[name][0]);
     gl.drawElements(gl.TRIANGLES,meta[name][1],gl.UNSIGNED_INT,0);
    });
+   if(isClean&&backing){
+     gl.stencilFunc(gl.ALWAYS,0,255);gl.stencilMask(0);
+     gl.uniform1i(loc('layer'),5);gl.uniform1f(loc('scale'),1);
+     gl.uniform1i(loc('shellPass'),true);
+     // Set behind existing fitted surfaces at nearly equal depth.
+     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,2);backing();gl.disable(gl.POLYGON_OFFSET_FILL);
+   }
    if(isClean)partitions.forEach(hallPanel);
  }
 
@@ -469,12 +537,12 @@ async function openTour(){
    }
    studioButton.disabled=true;studioButton.textContent='Loading...';
    try{
-     const payload=JSON.parse(new TextDecoder().decode(await load('studio')));
+     const payload=await model();
      if(payload.seconds.length!==meta.path.length)throw Error('Route mismatch');
      await new Promise((resolve,reject)=>{
        const timeout=setTimeout(()=>reject(Error('Studio timed out')),20000);
        frame.onload=()=>{clearTimeout(timeout);resolve()};
-       frame.src='studio.html?v=11';
+       frame.src='studio.html?v=12';
      });
      stop();explore();pause();frame.hidden=false;$('main').inert=true;
      reopen=frame.contentWindow.launchStudio(payload,+path.value,closeStudio);

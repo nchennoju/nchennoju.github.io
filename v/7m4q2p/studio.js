@@ -77,16 +77,55 @@ studio=(()=>{
          if(finish==='tile')for(let i=0;i<4;i++){c.fillStyle='#3336';c.fillRect(0,i*128,512,2);c.fillRect(i*128,0,2,512)}
        }
        map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping
-       map.repeat.set(3,5);map.anisotropy=4;textures.set(finish,map)
+       map.repeat.set(finish==='wood'?1:3,finish==='wood'?1:5);map.anisotropy=4;textures.set(finish,map)
      }
      map=textures.get(finish)
    }
-   const m=new T.MeshStandardMaterial({color,map,roughness:finish==='metal'?.29:.76,metalness:finish==='metal'?.48:0})
+   const m=new T.MeshStandardMaterial({color,map,bumpMap:map,bumpScale:finish==='fabric'?.001:.003,envMapIntensity:.52,roughness:finish==='metal'?.29:.76,metalness:finish==='metal'?.48:0})
    if(finish==='glass'){m.emissive.set('#718996');m.roughness=.19}
    matCache.set(key,m);return m
  }
  const cube=new T.BoxGeometry(),orb=new T.SphereGeometry(.5,20,14),cylinder=new T.CylinderGeometry(.5,.42,1,28)
  const wood=material('#936d4d','wood'),trim=material('#f6efe2'),dark=material('#39373a','metal'),brass=material('#b38c59','metal')
+ // A small procedural lighting environment provides broad reflections without external HDR files.
+ let sky
+ function environment(){
+   if(sky)return sky
+   const cv=document.createElement('canvas');cv.width=512;cv.height=256
+   const ctx=cv.getContext('2d'),g=ctx.createLinearGradient(0,0,0,256)
+   for(const [at,color] of [[0,'#fff8ea'],[.48,'#adb5ba'],[.56,'#887768'],[1,'#493a34']])g.addColorStop(at,color)
+   ctx.fillStyle=g;ctx.fillRect(0,0,512,256);ctx.fillStyle='#fff'
+   for(const x of [30,56,292,318])ctx.fillRect(x,72,24,68)
+   sky=new T.CanvasTexture(cv);sky.mapping=T.EquirectangularReflectionMapping;sky.colorSpace=T.SRGBColorSpace
+   return sky
+ }
+ const soft=new T.BoxGeometry(1,1,1,8,8,8)
+ const pos=soft.attributes.position,norm=soft.attributes.normal
+ for(let i=0;i<pos.count;i++){
+   const v=new T.Vector3().fromBufferAttribute(pos,i),core=v.clone().clampScalar(-.385,.385)
+   const n=v.sub(core).normalize()
+   pos.setXYZ(i,...core.addScaledVector(n,.115).toArray());norm.setXYZ(i,...n.toArray())
+ }
+ const bevel=new T.BoxGeometry(1,1,1,4,4,4)
+ for(let i=0;i<bevel.attributes.position.count;i++){
+   const v=new T.Vector3().fromBufferAttribute(bevel.attributes.position,i)
+   const edge=v.clone().clampScalar(-.49,.49),n=v.sub(edge).normalize()
+   bevel.attributes.position.setXYZ(i,...edge.addScaledVector(n,.01).toArray())
+   bevel.attributes.normal.setXYZ(i,...n.toArray())
+ }
+ // Simulate diffuse occlusion where the wall meets the floor and ceiling.
+ function wallFinish(color){
+   const key='wall'+color
+   if(!matCache.has(key)){
+     const cv=document.createElement('canvas');cv.width=32;cv.height=256
+     const c=cv.getContext('2d'),g=c.createLinearGradient(0,0,0,256)
+     for(const [at,tone] of [[0,'#b9b3ac'],[.08,'#edeae6'],[.32,'#fff'],[.85,'#f4eee7'],[1,'#b0a699']])g.addColorStop(at,tone)
+     c.fillStyle=g;c.fillRect(0,0,32,256)
+     const m=material(color).clone();m.map=new T.CanvasTexture(cv);m.map.colorSpace=T.SRGBColorSpace
+     matCache.set(key,m)
+   }
+   return matCache.get(key)
+ }
  function make(o,items){
    const g=new T.Group(),m=material(o.color,o.material),{w,h,d,kind:k}=o
    g.userData.id=o.id
@@ -97,6 +136,8 @@ studio=(()=>{
      g.position.set(p.x+o.along*Math.cos(g.rotation.y),p.y+o.y,p.z-o.along*Math.sin(g.rotation.y))
    }
    const part=(a,b,c,x,y,z,mat=m,geometry=cube)=>{
+     if(geometry===cube&&['bed','sofa','chair'].includes(k)&&mat===m)geometry=soft
+     if(geometry===cube&&['cabinet','desk','table','fridge','screen','shelf','counter'].includes(k))geometry=bevel
      const v=new T.Mesh(geometry,mat)
      v.scale.set(a,b,c);v.position.set(x,y,z);v.castShadow=k!=='ceiling';v.receiveShadow=true;g.add(v);return v
    }
@@ -107,7 +148,7 @@ studio=(()=>{
      const holes=items.filter(v=>v.parent===o.id).sort((a,b)=>a.along-b.along)
      function panel(l,r,lo,hi){
        if(r-l<.0001||hi-lo<.0001)return
-       const panelMesh=part(r-l,hi-lo,d,(l+r)/2,(hi+lo)/2,0)
+       const panelMesh=part(r-l,hi-lo,d,(l+r)/2,(hi+lo)/2,0,o.material==="paint"?wallFinish(o.color):m)
        if(lo>0)panelMesh.userData.header=true
        if(lo===0)part(r-l,.083,d+.026,(l+r)/2,.0415,0,trim)
      }
@@ -120,6 +161,14 @@ studio=(()=>{
    }else if(o.parent){
      const thick=choice(o.parent,items).d+.035
      if(k!=='opening')part(w,h,d,0,h/2,0)
+     if(k==='window'){
+       const rail=material('#ddd7c9','metal')
+       for(let i=0;i<8;i++){
+         const slat=part(w,.012,thick+.054,0,h-(i+.5)*h*.045,0,rail)
+         slat.rotation.x=.12
+       }
+       part(w+.08,.06,thick+.065,0,h,0,trim)
+     }
      for(let s of [-1,1]){
        part(.06,h,.02+thick,s*w/2,h/2,0,trim)
        if(k==='window'){
@@ -143,6 +192,10 @@ studio=(()=>{
      }
    }else if(k==='desk'||k==='table'){
      legs(h-.07);part(w,.07,d,0,h-.035,0)
+     for(const side of [-1,1]){
+       part(w*.82,.065,.025,0,h-.103,side*d*.38,wood)
+       part(.025,.065,d*.75,side*w*.4,h-.103,0,wood)
+     }
    }else if(['cabinet','counter','fridge','shelf'].includes(k)){
      part(w,h,d*.95,0,h/2,-d*.025)
      part(w+.02,.04,d+.03,0,h,0,k==='counter'?trim:m)
@@ -162,7 +215,7 @@ studio=(()=>{
        part(.065,.15,.06,0,-.03,0,dark);part(.32,.018,.19,0,-.081,0,dark)
      }
      for(let s of [-1,1]){
-       part(w*.91,h*.92,.01,0,h/2,s*d*.51,k==='art'?trim:m)
+       part(w*.91,h*.92,.01,0,h/2,s*d*.51,k==='art'?trim:k==='screen'?material('#181e26','metal'):m)
        if(k==='art')part(w*.68,h*.66,.012,0,h/2,s*(d*.51+.01))
      }
    }else if(k==='plant'){
@@ -199,20 +252,27 @@ studio=(()=>{
  function build(){
    if(!renderer){
      renderer=new T.WebGLRenderer({canvas:surface,antialias:true})
+     renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.94
      renderer.setPixelRatio(Math.min(1.6,devicePixelRatio))
      renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false
    }
    if(scene)scene.traverse(n=>{if(n.shadow)n.shadow.dispose()})
    if(highlight)highlight.dispose()
-   scene=new T.Scene();scene.background=new T.Color('#263747')
+   scene=new T.Scene();scene.environment=environment();scene.background=new T.Color('#263747')
    const items=active().items, floor=items[0]
-   scene.add(new T.HemisphereLight(0xfff6e9,0xd6e0ee,1.94))
+   scene.add(new T.HemisphereLight(0xfff6e9,0xe1cbb7,.86))
    const light=new T.DirectionalLight(0xffefd6,2.06)
-   light.position.set(3,14,3);light.castShadow=true
+   light.position.set(6,12,4);light.castShadow=true
    const span=Math.max(floor.w,floor.d)*.7
    Object.assign(light.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:.1,far:65})
    light.shadow.mapSize.set(2048,2048);light.shadow.normalBias=.012;light.shadow.bias=-.00024
    scene.add(light)
+   for(const window of items.filter(o=>o.kind==='window').slice(0,3)){
+     const wall=choice(window.parent,items),a=wall.turn*Math.PI/180
+     const daylight=new T.PointLight(0xdcefff,3.8,5,2)
+     daylight.position.set(wall.x+window.along*Math.cos(a),window.y+window.h*.5,wall.z-window.along*Math.sin(a))
+     scene.add(daylight)
+   }
    roots=items.map(o=>make(o,items));scene.add(...roots)
    const target=roots.find(g=>g.userData.id===selected)
    highlight=target?new T.BoxHelper(target,0x00ffe0):null
@@ -224,7 +284,82 @@ studio=(()=>{
    const c=base.axes.map((row,i)=>row.reduce((sum,n,j)=>sum+n*v[j],0)-(point?base.origin[i]:0))
    return new T.Vector3(c[0],c[2],-c[1]).multiplyScalar(point?mul:1)
  }
- function draw(x,y,z,i){
+ // Free movement stays level in design coordinates, independent of capture roll.
+ const pad=fresh('div',''),offset=new T.Vector3(),touches=new Map(),held=new Set()
+ pad.id='walkPad';pad.hidden=true;main.append(pad)
+ pad.innerHTML='<div id="walkStick" aria-label="Move"><div></div></div><div id="lift"><button data-dir="e" aria-label="Rise">↑</button><button data-dir="+" aria-label="Zoom in">+</button><button data-dir="q" aria-label="Lower">↓</button><button data-dir="-" aria-label="Zoom out">−</button><span>1.0×</span></div>'
+ const stick=pad.firstChild
+ let stickId=null,strafe=0,advance=0,heading=0,elevation=0,lens=1
+ const walking=()=>mode&&view==='walk'
+ function release(){
+   held.clear();touches.clear();stickId=null;strafe=advance=0;stick.firstChild.style.transform=''
+ }
+ function magnify(factor){
+   lens=T.MathUtils.clamp(lens*factor,.55,4);pad.querySelector('span').textContent=lens.toFixed(1)+'×';dirty=true
+ }
+ function home(){release();offset.set(0,0,0);heading=elevation=0;magnify(1/lens)}
+ function steer(e){
+   if(stickId!==e.pointerId)return
+   const b=stick.getBoundingClientRect(),r=b.width*.34
+   const x=(e.clientX-b.left-b.width/2)/r,y=(e.clientY-b.top-b.height/2)/r,n=Math.max(1,Math.hypot(x,y))
+   strafe=x/n;advance=-y/n;dirty=true
+   stick.firstChild.style.transform='translate('+strafe*r+'px,'+(-advance*r)+'px)'
+ }
+ stick.onpointerdown=e=>{
+   if(stickId!==null)return
+   stop();stickId=e.pointerId;stick.setPointerCapture(stickId);steer(e)
+ }
+ stick.onpointermove=steer
+ stick.onlostpointercapture=e=>{
+   if(stickId===e.pointerId){stickId=null;strafe=advance=0;stick.firstChild.style.transform=''}
+ }
+ for(const b of pad.querySelectorAll('button')){
+   const key=b.dataset.dir
+   if('+-'.includes(key))b.onclick=()=>magnify(key==='+'?1.18:1/1.18)
+   else{
+     b.onpointerdown=e=>{stop();b.setPointerCapture(e.pointerId);held.add(key);dirty=true}
+     b.onlostpointercapture=()=>held.delete(key)
+   }
+ }
+ window.addEventListener('blur',release)
+ window.addEventListener('keydown',e=>{
+   if(!walking()||e.target.matches('input:not([type=range]),select,textarea'))return
+   const k=e.key.toLowerCase()
+   if(!['w','a','s','d','arrowup','arrowdown','e','q','shift','+','=','-'].includes(k))return
+   e.preventDefault();e.stopImmediatePropagation()
+   if(['+','=','-'].includes(k))return magnify(k==='-'?1/1.18:1.18)
+   stop();held.add(k);dirty=true
+ },true)
+ window.addEventListener('keyup',e=>held.delete(e.key.toLowerCase()))
+ const pinch=()=>{const [a,b]=touches.values();return Math.hypot(a.x-b.x,a.y-b.y)}
+ function look(e){
+   const p=touches.get(e.pointerId)
+   if(!p)return
+   const before=touches.size===2?pinch():0
+   if(touches.size===1){
+     heading+=(e.clientX-p.x)*.004/lens
+     elevation=T.MathUtils.clamp(elevation-(e.clientY-p.y)*.004/lens,-2.9,2.9)
+   }
+   p.x=e.clientX;p.y=e.clientY
+   if(before>5&&pinch()>5)magnify(pinch()/before)
+   dirty=true
+ }
+ surface.onlostpointercapture=e=>touches.delete(e.pointerId)
+ function walkCamera(z,dt,f){
+   const dir=project(z).normalize(),angle=Math.atan2(dir.x,-dir.z)+heading
+   const pitch=T.MathUtils.clamp(Math.asin(dir.y)+elevation,-1.54,1.54)
+   const forward=advance+held.has('w')-held.has('s'),side=strafe+held.has('d')-held.has('a')
+   const up=Number(held.has('arrowup')||held.has('e'))-Number(held.has('arrowdown')||held.has('q'))
+   const step=Math.min(dt,.08)*(held.has('shift')?2.4:.85)/Math.max(1,Math.hypot(forward,side,up))
+   const c=Math.cos(angle),s=Math.sin(angle)
+   offset.x+=step*(forward*s+side*c);offset.z+=step*(side*s-forward*c);offset.y+=step*up
+   const start=cam.position.clone()
+   cam.position.add(offset).clamp(new T.Vector3(-f.w/2+.09,.09,-f.d/2+.09),new T.Vector3(f.w/2-.09,active().height-.09,f.d/2-.09))
+   if(!playing)offset.copy(cam.position).sub(start)
+   cam.rotation.set(pitch,-angle,0,'YXZ')
+   cam.zoom=lens;cam.updateProjectionMatrix()
+ }
+ function draw(x,y,z,i,dt){
    const w=surface.clientWidth,h=surface.clientHeight
    if(!w||!h)return
    renderer.setSize(w,h,false)
@@ -238,13 +373,13 @@ studio=(()=>{
      }
    })
    scene.children[1].castShadow=view!=='plan'
-   if(highlight)highlight.visible=mode===2&&selected!=='floor-1'&&selected!=='ceiling-1'&&!pending
+   if(highlight)highlight.visible=view!=='walk'&&mode===2&&selected!=='floor-1'&&selected!=='ceiling-1'&&!pending
    const span=Math.max(f.w/ratio,f.d)
    if(view==='walk'){
      const center=[0,1,2].map(j=>-x[j]*x[3]-y[j]*y[3]-z[j]*z[3])
      cam=new T.PerspectiveCamera(2*Math.atan(h/(2*D.k[1][1]*Math.max(w/D.size[0],h/D.size[1])))*180/Math.PI,ratio,.015,150)
      cam.position.copy(project(center,true))
-     cam.up.copy(project(y).negate());cam.lookAt(cam.position.clone().add(project(z)))
+     walkCamera(z,dt,f)
    }else{
      const half=(view==='plan'?span*.55:(Math.hypot(f.w,f.d)*.52+active().height*.23)*Math.max(1,1/ratio))/zoom
      cam=new T.OrthographicCamera(-half*ratio,half*ratio,half,-half,.01,240)
@@ -253,21 +388,21 @@ studio=(()=>{
      cam.lookAt(focus)
    }
    renderer.render(scene,cam)
-   const zone=D.shell.zones[i]
+
    $('#status').textContent=(mode===1?'Synthetic / inferred':'Planning / separate copy')+' · '+items.length+' elements'
-   hud.textContent=(pending?'ASTRA PREVIEW   /   ':'')+(view==='walk'?'Zone '+(zone||'–')+' · Drag to look · WASD':view==='plan'?'Top view · Drag to move or pan':'Drag to orbit · Scroll to zoom')+'  /  '+f.w.toFixed(2)+' × '+f.d.toFixed(2)+' m · Estimated'
+   hud.textContent=(pending?'ASTRA PREVIEW   /   ':'')+(view==='walk'?'Drag to look · Move with stick or WASD · Q/E height':view==='plan'?'Top view · Drag to move or pan':'Drag to orbit · Scroll to zoom')+'  /  '+f.w.toFixed(2)+' × '+f.d.toFixed(2)+' m · Estimated'
    $('output').value=(+bar.value).toFixed(1)+'s'
  }
  function resetView(){zoom=1;theta=-.48;tilt=1.12;focus.set(0,0,0);dirty=true}
  function setView(v){
-   view=v
+   release();view=v;pad.hidden=!walking();main.classList.toggle('walking',!!walking())
    if(v!=='walk')stop()
    for(const b of document.querySelectorAll('[data-view]'))b.classList.toggle('active',b.dataset.view===v)
    if(renderer)renderer.shadowMap.needsUpdate=true
    dirty=true
  }
  function setMode(n){
-   stop();keys.clear();pending=null;mode=n;dirty=true
+   stop();keys.clear();pending=null;mode=n;home();pad.hidden=true;main.classList.remove("walking");dirty=true
    surface.hidden=hud.hidden=$('#views').hidden=!n
    canvas.hidden=!!n;pane.hidden=n!==2
    document.body.classList.toggle('planning',n===2);document.body.classList.toggle('model',!!n)
@@ -493,18 +628,22 @@ studio=(()=>{
    return hits.find(r=>r.object.visible)?.object.parent.userData.id
  }
  surface.onpointerdown=e=>{
+   if(walking()){
+     stop();surface.setPointerCapture(e.pointerId)
+     touches.set(e.pointerId,{x:e.clientX,y:e.clientY});return
+   }
    if(!cam||drag)return
    surface.setPointerCapture(e.pointerId)
    const pos=pointer(e),id=hit(),o=choice(id)
    drag={x:e.clientX,y:e.clientY,pos,id,orig:o&&clone(o),moved:false}
  }
  surface.onpointermove=e=>{
+   if(walking())return look(e)
    if(!drag||!surface.hasPointerCapture(e.pointerId))return
    const dx=e.clientX-drag.x,dy=e.clientY-drag.y
    if(Math.abs(dx)+Math.abs(dy)<2)return
    drag.moved=true
-   if(view==='walk'){yaw+=dx*.004;pitch+=dy*.004}
-   else if(view==='orbit'){theta-=dx*.008;tilt=T.MathUtils.clamp(tilt+dy*.006,.16,1.56)}
+   if(view==='orbit'){theta-=dx*.008;tilt=T.MathUtils.clamp(tilt+dy*.006,.16,1.56)}
    else{
      const now=pointer(e),o=drag.orig
      if(mode===2&&!pending&&o&&drag.id&&!lock.includes(o.kind)&&!o.parent){
@@ -524,20 +663,22 @@ studio=(()=>{
  }
  surface.onpointercancel=()=>{drag=null;refresh()}
  surface.onwheel=e=>{
-   if(view!=='walk'){e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(-e.deltaY*.0015),.35,9);dirty=true}
+   if(walking()){e.preventDefault();magnify(Math.exp(-e.deltaY*.0015))}
+   else{e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(-e.deltaY*.0015),.35,9);dirty=true}
  }
  tabs.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(+b.dataset.mode))
  tabs.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view))
  $('#command').oninput=()=>{if(pending){pending=null;refresh();notify('Preview cleared. Submit to preview the new command.')}}
- $('#fit').onclick=()=>{resetView();reset()}
- play.addEventListener('click',()=>{if(mode)setView('walk')})
- bar.addEventListener('input',()=>{if(mode)setView('walk')})
+ $('#reset')?.addEventListener('click',home)
+ $('#fit').onclick=()=>{resetView();reset();home()}
+ play.addEventListener('click',()=>{if(mode){home();setView('walk')}})
+ bar.addEventListener('input',()=>{if(mode){home();setView('walk')}})
  window.addEventListener('resize',()=>dirty=true)
  try{
    const data=localStorage.getItem(storage)
    if(data){const prior=JSON.parse(data);validate(prior);plan=prior}
  }catch{notify('Local copy unavailable. Use Save JSON.')}
- return {draw,get mode(){return mode}}
+ return {draw,get moving(){return walking()&&(held.size||advance||strafe)},get mode(){return mode}}
 })()
 
  const open=i=>{
@@ -552,7 +693,7 @@ studio=(()=>{
  function tick(now){
    const dt=Math.min(.12,(now-prev)/1000);prev=now
    if(playing){bar.value=+bar.value+dt;dirty=true;if(+bar.value>=end-.01)stop()}
-   if(studio.mode&&(dirty||keys.size)&&window.innerWidth){
+   if(studio.mode&&(dirty||keys.size||studio.moving)&&window.innerWidth){
      let i=times.findIndex(t=>t>=+bar.value)
      if(i<0)i=times.length-1
      const a=Math.max(0,i-1),frac=(+bar.value-times[a])/(times[i]-times[a]||1)
@@ -561,7 +702,7 @@ studio=(()=>{
      const forward=keys.has('w')-keys.has('s'),right=keys.has('d')-keys.has('a')
      for(let j=0;j<3;j++)move[j]+=dt*(forward*z[j]+right*x[j])
      for(const row of [x,y,z])for(let j=0;j<3;j++)row[3]-=row[j]*move[j]
-     studio.draw(x,y,z,i);dirty=false
+     studio.draw(x,y,z,i,dt);dirty=false
    }
    requestAnimationFrame(tick)
  }
