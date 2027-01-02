@@ -712,7 +712,7 @@ function backingPanels(gl,design,transform=p=>p){
  window.onblur=pause;document.onvisibilitychange=()=>{pause();if(document.hidden)stop()};
  $('#info').onclick=()=>{stop();pause();$('#help').hidden=false};
  $('#resume').onclick=()=>$('#help').hidden=true;
- $('#fusionLink').onclick=()=>location.assign('review.html'+location.hash);
+ $('#fusionLink').onclick=()=>location.assign('review.html?v=16'+location.hash);
  const studioButton=$('#openStudio'),frame=$('#studioFrame');
  let reopen=null;
  const closeStudio=t=>{

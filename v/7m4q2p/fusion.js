@@ -1,8 +1,22 @@
 'use strict'
-openComparison('fusion',data=>{
- document.getElementById('back').href='review.html'+location.hash
+openComparison('mesh16',async(data,read,loading)=>{
+ const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0||innerWidth<=850
+ const options=new URLSearchParams(location.search)
+ let lite=options.has('lite')
+ // A killed WebKit process cannot report an exception. Retry unfinished
+ // mobile loads with vertex colors only, without storing the private URL.
+ try{
+   if(mobile){
+     const last=Number(sessionStorage.getItem('atlas.mesh.start'))
+     lite ||= last>0&&Date.now()-last<90000
+     sessionStorage.setItem('atlas.mesh.start',String(Date.now()))
+   }
+ }catch{}
+ const step=label=>{loading.textContent=label+'…'}
+ step('Opening geometry')
+ document.getElementById('back').href='review.html?v=16'+location.hash
  const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
-const gl=canvas.getContext('webgl2',{antialias:true,alpha:false,stencil:true});
+const gl=canvas.getContext('webgl2',{antialias:!mobile,alpha:false,stencil:true});
 if(!gl){$('warning').textContent='WebGL 2 is unavailable. Open mesh.ply in a 3D viewer.';throw Error('WebGL 2 required')}
 $('stats').textContent=(data.photo?.triangles??data.stats.triangles).toLocaleString()+' triangles  ·  '+(data.stats.units==='m'?'Meters':'Relative scale');
 if(data.terrain){
@@ -213,7 +227,25 @@ function vao(vertices,colors,faces){
  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
  if(colors){buffer(gl.ARRAY_BUFFER,new Uint8Array(colors));gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.UNSIGNED_BYTE,true,0,0)}
  if(faces)buffer(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(faces));return obj}
-const mesh=vao(data.v,data.c,data.f),line=vao(data.path);
+// Each encrypted part is consumed before downloading the next.
+data.v=new Float32Array(await read('mesh16v'))
+step('Reading surface colors')
+data.c=new Uint8Array(await read('mesh16c'))
+step('Building triangles')
+const mesh=gl.createVertexArray()
+gl.bindVertexArray(mesh)
+buffer(gl.ARRAY_BUFFER,data.v)
+gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0)
+buffer(gl.ARRAY_BUFFER,data.c)
+gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.UNSIGNED_BYTE,true,0,0)
+async function uploadIndices(){
+ const bytes=await read('mesh16f')
+ buffer(gl.ELEMENT_ARRAY_BUFFER,bytes)
+ return bytes.byteLength/4
+}
+const faceCount=await uploadIndices(),line=vao(data.path)
+if(faceCount!==data.stats.triangles*3||data.v.length!==data.c.length||data.v.length!==data.stats.vertices*3)throw Error('Invalid mesh')
+
 const loc=n=>gl.getUniformLocation(program,n);
 let texturesReady=false,detailReady=false,detailIndex=0;
 const bank=data.photo?.detail;
@@ -416,33 +448,37 @@ if(data.photo){
   $('viewToggle').hidden=false;
   $('viewBlend').onchange=redraw;
  }
- const pending=data.photo.images.map(async(item,i)=>{
-  if(item.uv){
-  const bytes=Uint8Array.from(atob(item.uv),ch=>ch.charCodeAt(0));
-  buffer(gl.ARRAY_BUFFER,new Float32Array(bytes.buffer));
-  gl.enableVertexAttribArray(2+i);gl.vertexAttribPointer(2+i,2,gl.FLOAT,false,0,0);
-  }
-  const image=new Image();image.src='data:image/jpeg;base64,'+item.jpeg;
-  await image.decode();
-  gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
-  const limit=gl.getParameter(gl.MAX_TEXTURE_SIZE);
-  let source=image;
-  if(Math.max(image.width,image.height)>limit){
-    source=document.createElement('canvas');
-    const ratio=limit/Math.max(image.width,image.height);
-    source.width=Math.round(image.width*ratio);
-    source.height=Math.round(image.height*ratio);
-    source.getContext('2d').drawImage(image,0,0,source.width,source.height);
-  }
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,source);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  gl.generateMipmap(gl.TEXTURE_2D);
-  const ext=gl.getExtension('EXT_texture_filter_anisotropic');
-  if(ext)gl.texParameterf(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-  gl.uniform1i(loc('image'+i),i);
- });
- Promise.all(pending).then(()=>{texturesReady=true;redraw()}).catch(()=>{$('status').textContent='Photo decode failed. Using point colors.'});
+ async function loadSkins(){
+   step('Mapping photographs')
+   buffer(gl.ARRAY_BUFFER,await read('mesh16uv'))
+   gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,2,gl.FLOAT,false,0,0)
+   const size=mobile||gl.getParameter(gl.MAX_TEXTURE_SIZE)<4096?2048:4096
+   for(let i=0;i<2;i++){
+     step(i?'Loading iPhone texture':'Loading GoPro texture')
+     const image=await createImageBitmap(await read('skin16'+size+i,'jpeg'),{colorSpaceConversion:'none'})
+     try{
+       gl.activeTexture(gl.TEXTURE0+i)
+       gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image)
+       if(gl.getError()!==gl.NO_ERROR)throw Error('Texture unavailable')
+       gl.uniform1i(loc('image'+i),i)
+     }finally{image.close()}
+   }
+   texturesReady=true
+ }
+ if(!lite)try{await loadSkins()}catch{lite=true}
+ if(lite){
+   $('photoskin').checked=false;$('photoToggle').hidden=true
+   const note=document.createElement('span')
+   note.textContent='Lite · vertex colors'
+   note.style.cssText='color:#93ead1;background:#091624;padding:8px;border-radius:8px'
+   $('layers').append(note)
+ }
+ if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('Graphics unavailable')
+ step('Preparing view')
 }
 const cleanToggle=document.createElement('input');
 let cleanMesh=null,roomReady=false;
@@ -578,7 +614,7 @@ let yaw,pitch,zoom,dx,dy,mode='orbit',last,queued=false;
 function redraw(){if(!queued){queued=true;requestAnimationFrame(draw)}}
 function reset(){if(walking()){spawn();redraw();return}yaw=mode==='top'?0:.22;pitch=mode==='top'?0:-.85;zoom=mode==='top'?1:1.1;dx=dy=0;redraw()}
 function draw(){
- queued=false;const W=innerWidth,H=innerHeight,d=Math.min(devicePixelRatio,2);
+ queued=false;const W=innerWidth,H=innerHeight,d=Math.min(devicePixelRatio,mobile?(lite?1:1.35):2);
  if(canvas.width!==Math.round(W*d)||canvas.height!==Math.round(H*d)){canvas.width=Math.round(W*d);canvas.height=Math.round(H*d)}
  gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.035,.059,.098,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
  gl.uniform4f(loc('angles'),Math.cos(yaw),Math.sin(yaw),Math.cos(pitch),Math.sin(pitch));
@@ -638,12 +674,12 @@ function draw(){
   if(scanLayer!=='go'&&(!gated||gl.getContextAttributes().stencil)){
    gl.uniform1i(loc('image0'),1);
    gl.uniform1i(loc('showFill'),scanLayer==='mark');
-   const n=(scanLayer==='phone'||scanLayer==='deep')?data.f.length-go:scanLayer==='all'?extended:fill;
+   const n=(scanLayer==='phone'||scanLayer==='deep')?faceCount-go:scanLayer==='all'?extended:fill;
    gl.drawElements(mode==='points'?gl.POINTS:gl.TRIANGLES,n,gl.UNSIGNED_INT,go*4);
    gl.uniform1i(loc('showFill'),false);gl.uniform1i(loc('image0'),0);
   }
   gl.disable(gl.STENCIL_TEST);
- }else if(mode==='points')gl.drawArrays(gl.POINTS,0,data.v.length/3);else gl.drawElements(gl.TRIANGLES,data.f.length,gl.UNSIGNED_INT,0);
+ }else if(mode==='points')gl.drawArrays(gl.POINTS,0,data.v.length/3);else gl.drawElements(gl.TRIANGLES,faceCount,gl.UNSIGNED_INT,0);
  gl.uniform1i(loc('detailed'),false);
  gl.uniform1i(loc('showFill'),$('compare').value==='new');
  if($('compare').value!=='base')for(const part of patches){
@@ -895,7 +931,7 @@ const walking=()=>mode==='walk';
 const captured=()=>document.pointerLockElement===canvas;
 function spawn(){
  if(!ground){
-  ground=data.hall?{span:2.6,start:[0,.94,data.hall.floor],
+  if(!data.scan)ground=data.hall?{span:2.6,start:[0,.94,data.hall.floor],
    sample:(x,y)=>Math.abs(x)<data.hall.half-.04&&Math.abs(y)<.98?data.hall.floor:null}:makeGround(data.v);
   if(data.scan)ground={span:2.6,start:data.scan.start,sample:(x,y)=>Math.max(Math.abs(x),Math.abs(y))<1.2?data.scan.start[2]:null};
   if(data.scan?.house){
@@ -913,7 +949,7 @@ function spawn(){
    const half=320*data.hall.half/ground.span;
    preview.fillStyle='#406274';preview.fillRect(160-half,37,2*half,246);
   }
-  for(let i=0;i<data.v.length;i+=3){
+  for(let i=0;i<data.v.length;i+=mobile?24:6){
    preview.fillStyle='rgb('+data.c.slice(i,i+3).join(',')+')';
    preview.fillRect(160+320*data.v[i]/ground.span,160+320*data.v[i+1]/ground.span,3,3);
   }
@@ -1053,6 +1089,14 @@ $('reset').onclick=reset;$('route').onchange=$('clay').onchange=window.onresize=
 /*GAUSSIANS*/
 if(new URLSearchParams(location.search).has('walk')||data.terrain||data.hall)enterWalk(false);
 
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+ if(gl.isContextLost())throw Error('Graphics unavailable')
+ try{sessionStorage.removeItem('atlas.mesh.start')}catch{}
+ canvas.addEventListener('webglcontextlost',e=>{
+   e.preventDefault()
+   if(!lite){options.set('lite','1');location.replace('fusion.html?'+options+location.hash)}
+   else $('warning').textContent='Graphics unavailable. Return to the report and try again.'
+ })
  const stick=$('stick')
  let pointer=null
  function steer(e){

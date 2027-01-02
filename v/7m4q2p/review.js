@@ -8,8 +8,12 @@ openComparison('review15',({markup,views,rows,images})=>{
  summary.textContent=tested+' of '+rows.length+' mapped candidates had enough depth and texture for an independent edge comparison. '+similar+' had a similar phone edge. Unconfirmed candidates remain open for review.'
  $('which').before(summary)
  $('return').href='./'+location.hash
- $('walkLink').href='fusion.html?walk'+location.hash
- $('orbitLink').href='fusion.html'+location.hash
+ const lite=document.createElement('a')
+ lite.href='fusion.html?walk&lite=1'+location.hash
+ lite.textContent='Lite · lower memory'
+ $('orbitLink').after(lite)
+ $('walkLink').href='fusion.html?walk&v=16'+location.hash
+ $('orbitLink').href='fusion.html?v=16'+location.hash
  for(const v of views)$('frame').add(new Option('Pose '+v.frame+' · '+(v.frame===1118?'2:31 doorway':v.frame===1342?'Desk':'Walkthrough'),v.frame))
 $('frame').value=1118
 $('frame').onchange=()=>{const r=views[$('frame').selectedIndex];for(const id of ['gopro','phone','gaps'])$(id).src=images[r.frame+'-'+id+(id==='gaps'?'.png':'.jpg')]
