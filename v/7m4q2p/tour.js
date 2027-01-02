@@ -125,12 +125,12 @@ async function openTour(){
  if(!gl||!gl.getContextAttributes().stencil)throw Error('This walkthrough needs WebGL 2 with stencil support.');
  const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
  async function load(name,img=false){
-  const response=await fetch(name+'.bin'+(name==='clean'?'?v=4':name==='features'?'?v=10':name==='studio'?'?v=13':''));
+  const response=await fetch(name+'.bin'+(name==='clean'?'?v=4':name==='features'?'?v=10':name==='unified'?'?v=15':name==='studio'?'?v=13':''));
   if(!response.ok)throw Error('Scan unavailable. Please retry in a moment.');
   const bytes=new Uint8Array(await response.arrayBuffer());
   const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:new TextEncoder().encode(name)},key,bytes.subarray(12));
   if(name==='film')return new Blob([raw],{type:'video/mp4'});
-  if(name==='studio')return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  if(name==='studio'||name==='unified')return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   bar.value++;
   $('#status').textContent='Loading scene · '+Math.round(bar.value/bar.max*100)+'%';
   if(img)return new Blob([raw],{type:name.endsWith('jpg')?'image/jpeg':'image/png'});
@@ -188,7 +188,7 @@ async function openTour(){
  uniform highp int layer;
  uniform bool clean,overhead;
  ${passageGLSL}
- uniform sampler2D roomAtlas;
+ uniform sampler2D roomAtlas,phoneAtlas;
  // Project only photographs from the hall side onto this scan's framed wall.
  // The ordinary room atlas merges samples from both sides of thin partitions.
  uniform bool bareWall;
@@ -216,12 +216,16 @@ async function openTour(){
   if(clean&&!overhead&&layer==3&&aperture(pos))discard;
   bool passage=clean&&!overhead&&layer<2&&inPassage(pos);
   if(passage&&support<1800.)discard;
-  if(layer==5){result=vec4(color,1.);return;}
+  // Suppress short floating strips inside phone-refined doorways.
+  if(passage&&support<4800.&&aperture(pos))discard;
+  if(layer==6&&aperture(pos))discard;
+
   if(layer==4){
 
     result=vec4(hallPaint(),1.);return;
   }
   vec3 base=layer==3?texture(roomAtlas,uv).rgb*vec3(.915,1.105,1.443):color;
+  if(layer==6)base=texture(phoneAtlas,uv).rgb;
   if(layer==0 && uv.x>=0.)base=texture(atlas,uv).rgb;
   if(overhead){result=vec4(base,1.);return;}
   if(layer!=2){
@@ -237,18 +241,23 @@ async function openTour(){
     vec2 st=(vec2(mod(cameras[i].w,grid.x),floor(cameras[i].w/grid.x))+q)/grid;
     float z=textureLod(depths,st,0.).r*2.55;
     if(z<=0.&&!clean)continue;
+    // Sample the same GoPro color as adjacent mesh pixels when visible.
+    // Reject direct projection through a nearer object or into another room.
+
     float dist=length(eye-cameras[i].xyz),eps=.012+.035*z;
     // A farther valid return contradicts a floating foreground triangle.
     // Closer depth is an occluder and casts no vote.
-    if(passage&&edge<.44&&z>.005){
+    if((passage||layer==6)&&edge<.44&&z>.005){
       if(abs(z-cam.z)<eps)surfaceViews++;
       if(z>cam.z+1.4*eps)clearViews++;
     }
+    if((layer==5||layer==6)&&z>0.&&abs(z-cam.z)>.016+.075*cam.z)continue;
     float conf=(1.-smoothstep(.40,.49,edge))*smoothstep(.80,.995,dot(ray,normalize(d)))*
       (1.-smoothstep(.05,.36,dist))*(1.-smoothstep(eps,2.*eps,abs(z-cam.z)));
     if(clean && layer!=3){
       float angleMatch=smoothstep(.91,.998,dot(ray,normalize(d)));
       float nearView=1.-smoothstep(.015,.18,dist);
+      if((layer==5||layer==6)&&z<=0.)nearView*=1.-smoothstep(.015,.055,dist);
       conf=max(conf,angleMatch*nearView*(1.-smoothstep(.415,.49,edge)));
     }
     // A photograph of the next room cannot be projected onto this wall.
@@ -518,7 +527,42 @@ function backingPanels(gl,design,transform=p=>p){
    if(!studioData)studioData=JSON.parse(new TextDecoder().decode(await load('studio')))
    return studioData
  }
- if(shell)try{backing=register(await model())}catch{console.warn('Synthetic wall backing unavailable')}
+ let unified=null;
+ async function loadClean(data){
+   const payload=JSON.parse(new TextDecoder().decode(await load('unified')));
+   const bytes=str=>Uint8Array.from(atob(str),c=>c.charCodeAt(0));
+   const vertices=new Float32Array(bytes(payload.geometry).buffer);
+   if(!vertices.length||vertices.length%15||!vertices.every(Number.isFinite))throw Error('Invalid geometry');
+   const bitmap=await createImageBitmap(new Blob([bytes(payload.texture)],{type:'image/jpeg'}),{colorSpaceConversion:'none'});
+   const vao=gl.createVertexArray();
+   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+   gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0);
+   gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,2,gl.FLOAT,false,20,12);
+   gl.bindVertexArray(null);
+   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,bitmap);
+   bitmap.close();gl.uniform1i(loc('phoneAtlas'),4);gl.activeTexture(gl.TEXTURE0);
+   if(gl.getError())throw Error('Clean layer unavailable');
+   // Apply survey corrections to a private render copy. Studio and inspection retain the original.
+   const items=data.design.items.map(item=>({...item,...payload.changes[item.id]}));
+   const support=register({...data,design:{...data.design,items}});
+   if(!support)throw Error('Registration mismatch');
+   backing=support;
+   unified={vao,count:vertices.length/5};
+   $('#cleanBox').title='GoPro + Modelar + synthetic wall backing';
+   $('#clean').dataset.fusion='ready';
+ }
+ if(shell)try{
+   const data=await model();
+   try{await loadClean(data)}
+   catch{
+     backing=register(data);
+     $('#cleanBox').lastChild.textContent='Clean · fallback';
+     $('#clean').dataset.fusion='fallback';
+   }
+ }catch{console.warn('Synthetic wall backing unavailable')}
 
  function partition(first,last,from,to,side,frames){
    const ids=frames.map(frame=>meta.views.findIndex(v=>v.index===frame));
@@ -586,6 +630,15 @@ function backingPanels(gl,design,transform=p=>p){
    gl.uniform1i(loc('filterPassage'),!!backing&&isClean);
    groups.forEach((name,i)=>{
     if((isClean&&i===2)||(!isClean&&i===3))return;
+    // Main scan first. Only empty pixels receive registered phone geometry.
+    // Mark them in the same stencil bit to keep the legacy fill behind them.
+    if(isClean&&i===1&&unified){
+      gl.bindVertexArray(unified.vao);
+      gl.stencilMask(1);gl.stencilFunc(gl.GREATER,1,1);
+      gl.uniform1i(loc('layer'),6);gl.uniform1f(loc('scale'),1);
+      gl.uniform1i(loc('shellPass'),false);
+      gl.drawArrays(gl.TRIANGLES,0,unified.count);
+    }
     // Stencil coverage alone cannot distinguish a wall from geometry behind it.
     gl.uniform1i(loc('shellPass'),i===3);
     gl.bindVertexArray(objects[i]);

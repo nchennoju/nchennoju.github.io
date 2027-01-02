@@ -9,7 +9,7 @@ async function openComparison(name,render){
  try{
    const bytes=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
    const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt'])
-   const res=await fetch(name+'.bin?v=14')
+   const res=await fetch(name+'.bin?v='+(name==='review15'?15:14))
    if(!res.ok)throw Error()
    const data=new Uint8Array(await res.arrayBuffer())
    const packed=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12),additionalData:new TextEncoder().encode(name)},key,data.subarray(12))
