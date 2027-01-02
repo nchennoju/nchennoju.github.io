@@ -13,11 +13,12 @@ async function openTour(){
  if(!gl||!gl.getContextAttributes().stencil)throw Error('This walkthrough needs WebGL 2 with stencil support.');
  const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
  async function load(name,img=false){
-  const response=await fetch(name+'.bin'+(name==='clean'?'?v=4':name==='features'?'?v=10':''));
+  const response=await fetch(name+'.bin'+(name==='clean'?'?v=4':name==='features'?'?v=10':name==='studio'?'?v=11':''));
   if(!response.ok)throw Error('Scan unavailable. Please retry in a moment.');
   const bytes=new Uint8Array(await response.arrayBuffer());
   const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:new TextEncoder().encode(name)},key,bytes.subarray(12));
   if(name==='film')return new Blob([raw],{type:'video/mp4'});
+  if(name==='studio')return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   bar.value++;
   $('#status').textContent='Loading scene · '+Math.round(bar.value/bar.max*100)+'%';
   if(img)return new Blob([raw],{type:name.endsWith('jpg')?'image/jpeg':'image/png'});
@@ -456,7 +457,34 @@ async function openTour(){
  window.onblur=pause;document.onvisibilitychange=()=>{pause();if(document.hidden)stop()};
  $('#info').onclick=()=>{stop();pause();$('#help').hidden=false};
  $('#resume').onclick=()=>$('#help').hidden=true;
+ const studioButton=$('#openStudio'),frame=$('#studioFrame');
+ let reopen=null;
+ const closeStudio=t=>{
+   frame.hidden=true;$('main').inert=false;pause();sync(t);dirty=true;studioButton.focus();
+ };
+ studioButton.onclick=async()=>{
+   stop();explore();pause();
+   if(reopen){
+     frame.hidden=false;$('main').inert=true;reopen(+path.value);frame.contentWindow.focus();return;
+   }
+   studioButton.disabled=true;studioButton.textContent='Loading...';
+   try{
+     const payload=JSON.parse(new TextDecoder().decode(await load('studio')));
+     if(payload.seconds.length!==meta.path.length)throw Error('Route mismatch');
+     await new Promise((resolve,reject)=>{
+       const timeout=setTimeout(()=>reject(Error('Studio timed out')),20000);
+       frame.onload=()=>{clearTimeout(timeout);resolve()};
+       frame.src='studio.html?v=11';
+     });
+     stop();explore();pause();frame.hidden=false;$('main').inert=true;
+     reopen=frame.contentWindow.launchStudio(payload,+path.value,closeStudio);
+     frame.contentWindow.focus();studioButton.textContent='Studio';
+   }catch{
+     frame.hidden=true;$('main').inert=false;studioButton.textContent='Retry Studio';
+   }finally{studioButton.disabled=false}
+ };
  window.onkeydown=e=>{
+  if(!frame.hidden)return;
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.code==='Escape'){
    if(!$('#help').hidden)$('#help').hidden=true;
@@ -478,6 +506,7 @@ async function openTour(){
  const keyDown=(...names)=>Number(names.some(n=>held.has(n)));
  function tick(now){
   const dt=Math.min(.08,(now-then)/1000);then=now;
+  if(!frame.hidden){requestAnimationFrame(tick);return}
   if(running){
    sync(mode==='movie'?video.currentTime:(now-anchor)/1000);
    if(mode==='tour'&&clock>=end)stop();

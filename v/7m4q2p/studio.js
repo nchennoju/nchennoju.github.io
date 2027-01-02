@@ -1,0 +1,570 @@
+'use strict'
+window.launchStudio=function(D,index,back){
+ const $=s=>document.querySelector(s),canvas=$('canvas'),play=$('#play'),bar=$('#time'),keys=new Set()
+ const times=D.seconds,move=[0,0,0],end=times.at(-1)
+ let studio,playing=false,dirty=true,yaw=0,pitch=0,prev=0
+ const storageCache=new Map()
+ const localStorage={getItem:key=>storageCache.get(key),setItem:(key,v)=>storageCache.set(key,v)}
+ bar.min=times[0];bar.max=end;bar.value=times[index]
+ function stop(){playing=false;play.textContent='Play'}
+ function reset(){yaw=pitch=0;move.fill(0);dirty=true}
+ function exit(){stop();keys.clear();back(+bar.value)}
+ function seek(){stop();reset();if(!studio.mode)exit()}
+ bar.oninput=seek
+ play.onclick=()=>{
+   if(playing)return stop()
+   if(+bar.value>=end-.01)bar.value=bar.min
+   reset();playing=true;play.textContent='Pause'
+ }
+ onkeydown=e=>{
+   if(e.key==='Escape'){exit();return}
+   if(!e.target.matches('input,select,textarea')&&['w','a','s','d'].includes(e.key.toLowerCase())){
+     keys.add(e.key.toLowerCase());stop()
+   }
+ }
+ onkeyup=e=>keys.delete(e.key.toLowerCase())
+ onblur=()=>keys.clear()
+ const rotate=(a,b,angle)=>{
+   const c=Math.cos(angle),s=Math.sin(angle)
+   return [a.map((x,j)=>c*x-s*b[j]),a.map((x,j)=>s*x+c*b[j])]
+ }
+
+studio=(()=>{
+ const T=THREE,base=D.design,main=$('main'),work=$('#workspace'),tabs=$('#studioTabs'),pane=$('#editor')
+ document.body.classList.add('styled')
+ main.before(tabs,work);work.prepend(main)
+ const scanLabels=document.createElement('div')
+ scanLabels.id='scanLabels'
+ $('footer').after(scanLabels)
+ for(const node of document.querySelectorAll('body>label,body>#check,body>p'))scanLabels.append(node)
+ const surface=document.createElement('canvas'),hud=document.createElement('span')
+ surface.id='studioCanvas';hud.id='hud';main.append(surface,hud);surface.hidden=hud.hidden=true
+ const clone=v=>JSON.parse(JSON.stringify(v)),storage='video3d-plan-1-'+base.scan
+ const seed={scan:base.scan,version:1,height:base.height,items:base.items}
+ let plan=clone(seed),pending=null,selected='floor-1',view='orbit',renderer,scene,cam,roots=[],highlight
+ let history=[],future=[],mode=0,theta=-.48,tilt=1.12,zoom=1,focus=new T.Vector3(),drag=null
+ const active=()=>mode===1?seed:pending||plan
+ const choice=(id=selected,list=active().items)=>list.find(o=>o.id===id)
+ const fresh=(tag,txt)=>{let el=document.createElement(tag);el.textContent=txt;return el}
+ const notify=s=>$('#notice').textContent=s
+ const palette={sage:'#97ad91',white:'#f4f1e7',ivory:'#eddfc6',black:'#27282c',charcoal:'#444b52',navy:'#263e56',blue:'#7296b5',green:'#548973',red:'#b05c4b',gray:'#9a9a98',grey:'#9a9a98',beige:'#d0bda2',cream:'#eee4cf',oak:'#cfa46e',walnut:'#795438'}
+ const surfaces=['wood','stone','tile','paint','ceramic','metal','glass','fabric']
+ const matCache=new Map(),textures=new Map()
+ function material(color,finish='paint'){
+   const key=color+finish
+   if(matCache.has(key))return matCache.get(key)
+   let map=null
+   if(['wood','tile','fabric','stone'].includes(finish)){
+     if(!textures.has(finish)){
+       const cv=document.createElement('canvas');cv.width=cv.height=512
+       const c=cv.getContext('2d');let seed=47
+       const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+       c.fillStyle='#fff';c.fillRect(0,0,512,512)
+       if(finish==='wood'){
+         for(let i=0;i<16;i++){
+           c.fillStyle='rgba(60,35,20,'+rand()*.14+')';c.fillRect(0,i*32,512,32)
+           c.fillStyle='#28180f60';c.fillRect(0,i*32,512,1);c.fillRect(rand()*512,i*32,1,32)
+         }
+         for(let i=0;i<5000;i++){
+           c.strokeStyle='rgba(45,20,10,'+rand()*.085+')'
+           let x=rand()*590-80,y=rand()*512
+           c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+44,y+rand()*4-2,x+rand()*170,y);c.stroke()
+         }
+       }else{
+         for(let i=0;i<80000;i++){
+           c.fillStyle='rgba(0,0,0,'+rand()*.13+')';c.fillRect(rand()*512,rand()*512,2,1)
+         }
+         if(finish==='tile')for(let i=0;i<4;i++){c.fillStyle='#3336';c.fillRect(0,i*128,512,2);c.fillRect(i*128,0,2,512)}
+       }
+       map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping
+       map.repeat.set(3,5);map.anisotropy=4;textures.set(finish,map)
+     }
+     map=textures.get(finish)
+   }
+   const m=new T.MeshStandardMaterial({color,map,roughness:finish==='metal'?.29:.76,metalness:finish==='metal'?.48:0})
+   if(finish==='glass'){m.emissive.set('#718996');m.roughness=.19}
+   matCache.set(key,m);return m
+ }
+ const cube=new T.BoxGeometry(),orb=new T.SphereGeometry(.5,20,14),cylinder=new T.CylinderGeometry(.5,.42,1,28)
+ const wood=material('#936d4d','wood'),trim=material('#f6efe2'),dark=material('#39373a','metal'),brass=material('#b38c59','metal')
+ function make(o,items){
+   const g=new T.Group(),m=material(o.color,o.material),{w,h,d,kind:k}=o
+   g.userData.id=o.id
+   g.position.set(o.x,o.y,o.z);g.rotation.y=o.turn*Math.PI/180
+   if(o.parent){
+     const p=choice(o.parent,items)
+     g.rotation.y=p.turn*Math.PI/180
+     g.position.set(p.x+o.along*Math.cos(g.rotation.y),p.y+o.y,p.z-o.along*Math.sin(g.rotation.y))
+   }
+   const part=(a,b,c,x,y,z,mat=m,geometry=cube)=>{
+     const v=new T.Mesh(geometry,mat)
+     v.scale.set(a,b,c);v.position.set(x,y,z);v.castShadow=k!=='ceiling';v.receiveShadow=true;g.add(v);return v
+   }
+   function legs(y){
+     for(let s of [-1,1])for(let t of [-1,1])part(.047,y,.047,s*w*.4,y/2,t*d*.38,wood)
+   }
+   if(k==='wall'){
+     const holes=items.filter(v=>v.parent===o.id).sort((a,b)=>a.along-b.along)
+     function panel(l,r,lo,hi){
+       if(r-l<.0001||hi-lo<.0001)return
+       const panelMesh=part(r-l,hi-lo,d,(l+r)/2,(hi+lo)/2,0)
+       if(lo>0)panelMesh.userData.header=true
+       if(lo===0)part(r-l,.083,d+.026,(l+r)/2,.0415,0,trim)
+     }
+     let l=-w/2
+     for(let v of holes){
+       const a=v.along-v.w/2,b=v.along+v.w/2
+       panel(l,a,0,h);panel(a,b,0,v.y);panel(a,b,v.y+v.h,h);l=b
+     }
+     panel(l,w/2,0,h)
+   }else if(o.parent){
+     const thick=choice(o.parent,items).d+.035
+     if(k!=='opening')part(w,h,d,0,h/2,0)
+     for(let s of [-1,1]){
+       part(.06,h,.02+thick,s*w/2,h/2,0,trim)
+       if(k==='window'){
+         part(w,.042,thick,0,h/2,0,trim);part(.035,h,thick,0,h/2,0,trim)
+         part(w+.13,.055,thick+.13,0,0,0,trim)
+       }
+       if(k==='door'){
+         for(let y of [.23,.71])part(w*.72,h*.35,.018,0,y*h,s*d/2,trim)
+         part(.075,.075,.08,.36*w,.46*h,s*(d/2+.055),brass,orb)
+       }
+     }
+     part(w+.06,.065,thick,0,h,0,trim).userData.header=true
+     if(k!=='opening')part(w,.016,thick+.02,0,h+.01,0,material(k==='window'?'#40b3d1':'#a35b29')).userData.symbol=true
+   }else if(k==='chair'||k==='sofa'||k==='bed'){
+     const bed=k==='bed',sofa=k==='sofa',seat=bed?.75:.47
+     legs(h*.32);part(w,h*.19,d,0,h*(seat-.09),0)
+     part(w,h*(1-seat),d*.13,0,h*(seat+(1-seat)/2),-d*.43)
+     if(sofa)for(let s of [-1,1])part(.13,h*.4,d,s*(w-.13)/2,h*.46,0)
+     if(sofa||bed)for(let s of [-1,1]){
+       part(.43*w,.18*h,.29*d,s*.23*w,h*(seat+.09),-d*.22,trim,orb)
+     }
+   }else if(k==='desk'||k==='table'){
+     legs(h-.07);part(w,.07,d,0,h-.035,0)
+   }else if(['cabinet','counter','fridge','shelf'].includes(k)){
+     part(w,h,d*.95,0,h/2,-d*.025)
+     part(w+.02,.04,d+.03,0,h,0,k==='counter'?trim:m)
+     if(k==='shelf'){
+       part(w*.93,h*.94,.01,0,h/2,.48*d,wood)
+       for(let i=0;i<4;i++){
+         part(w,.028,d*.27,0,h*i/4+.04,d*.55)
+         for(let j=0;j<5;j++)part(.08*w,h*(.1+j*.015),d*.23,(-.37+.09*j)*w,h*i/4+.06+h*(.05+j*.0075),d*.56,[trim,brass,dark][(i+j)%3])
+       }
+     }else for(let s of [-1,1]){
+       part(w*.48,h*.93,.025,s*w*.246,h/2,d*.48)
+       part(.018,.13,.032,s*.048,h*.59,d*.48+.025,brass)
+     }
+   }else if(k==='art'||k==='screen'||k==='mirror'){
+     part(w,h,d,0,h/2,0,k==='art'?wood:dark)
+     if(k==='screen'){
+       part(.065,.15,.06,0,-.03,0,dark);part(.32,.018,.19,0,-.081,0,dark)
+     }
+     for(let s of [-1,1]){
+       part(w*.91,h*.92,.01,0,h/2,s*d*.51,k==='art'?trim:m)
+       if(k==='art')part(w*.68,h*.66,.012,0,h/2,s*(d*.51+.01))
+     }
+   }else if(k==='plant'){
+     part(w*.68,h*.34,d*.68,0,h*.17,0,trim,cylinder)
+     for(let i=0;i<10;i++){const a=i*2.4;part(.15*w,h*.61,.3*d,w*.26*Math.sin(a),h*.64,d*.26*Math.cos(a),material('#456c46'),orb).rotation.z=Math.cos(a)*.65}
+   }else if(k==='lamp'||k==='fan'){
+     part(.045,h,.045,0,h/2,0,dark)
+     part(Math.min(.41,w),h*.57,d*.65,0,h*.29,0,trim,cylinder)
+     if(k==='fan')for(let i=0;i<3;i++)part(w,.025,.11,0,h*.55,0,wood).rotation.y=i*Math.PI/3
+   }else if(k==='sink'||k==='toilet'){
+     part(w*.6,h*.84,d*.65,0,h*.42,0)
+     part(w,.25*h,d,0,h*.875,0,m,orb)
+   }else if(k==='rug'){
+     part(w,h,d,0,h/2,0)
+     for(let s of [-1,1]){
+       part(w-.05,.002,.018,0,h,s*(d/2-.055),wood)
+       part(.018,.002,d-.09,s*(w/2-.055),h,0,wood)
+     }
+   }else part(w,h,d,0,h/2,0)
+   if(o.y===0&&!o.parent&&k!=='wall'&&k!=='rug'){
+     const shade=new T.Mesh(contact.plane,contact.mat)
+     shade.scale.set(w*1.65,d*1.65,1);shade.rotation.x=-Math.PI/2;shade.position.y=.004;g.add(shade)
+     shade.raycast=()=>{}
+   }
+   return g
+ }
+ const contact=(()=>{
+   const cv=document.createElement('canvas');cv.width=cv.height=96
+   const c=cv.getContext('2d'),fade=c.createRadialGradient(48,48,4,48,48,48)
+   fade.addColorStop(0,'#2e1c13ac');fade.addColorStop(.63,'#291d1536');fade.addColorStop(1,'#1e191200')
+   c.fillStyle=fade;c.fillRect(0,0,96,96)
+   return {plane:new T.PlaneGeometry(),mat:new T.MeshBasicMaterial({map:new T.CanvasTexture(cv),transparent:true,depthWrite:false})}
+ })()
+ function build(){
+   if(!renderer){
+     renderer=new T.WebGLRenderer({canvas:surface,antialias:true})
+     renderer.setPixelRatio(Math.min(1.6,devicePixelRatio))
+     renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false
+   }
+   if(scene)scene.traverse(n=>{if(n.shadow)n.shadow.dispose()})
+   if(highlight)highlight.dispose()
+   scene=new T.Scene();scene.background=new T.Color('#263747')
+   const items=active().items, floor=items[0]
+   scene.add(new T.HemisphereLight(0xfff6e9,0xd6e0ee,1.94))
+   const light=new T.DirectionalLight(0xffefd6,2.06)
+   light.position.set(3,14,3);light.castShadow=true
+   const span=Math.max(floor.w,floor.d)*.7
+   Object.assign(light.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:.1,far:65})
+   light.shadow.mapSize.set(2048,2048);light.shadow.normalBias=.012;light.shadow.bias=-.00024
+   scene.add(light)
+   roots=items.map(o=>make(o,items));scene.add(...roots)
+   const target=roots.find(g=>g.userData.id===selected)
+   highlight=target?new T.BoxHelper(target,0x00ffe0):null
+   if(highlight)scene.add(highlight)
+   renderer.shadowMap.needsUpdate=true;dirty=true
+ }
+ function project(v,point=false){
+   const mul=base.scale*active().height/base.height
+   const c=base.axes.map((row,i)=>row.reduce((sum,n,j)=>sum+n*v[j],0)-(point?base.origin[i]:0))
+   return new T.Vector3(c[0],c[2],-c[1]).multiplyScalar(point?mul:1)
+ }
+ function draw(x,y,z,i){
+   const w=surface.clientWidth,h=surface.clientHeight
+   if(!w||!h)return
+   renderer.setSize(w,h,false)
+   const items=active().items,f=items[0],ratio=w/h
+   if(drag?.end)renderer.shadowMap.needsUpdate=true
+   roots.forEach((g,j)=>{
+     g.visible=view==='walk'||items[j].kind!=='ceiling'
+     for(const child of g.children){
+       if(child.userData.header)child.visible=view!=='plan'
+       if(child.userData.symbol)child.visible=view==='plan'
+     }
+   })
+   scene.children[1].castShadow=view!=='plan'
+   if(highlight)highlight.visible=mode===2&&selected!=='floor-1'&&selected!=='ceiling-1'&&!pending
+   const span=Math.max(f.w/ratio,f.d)
+   if(view==='walk'){
+     const center=[0,1,2].map(j=>-x[j]*x[3]-y[j]*y[3]-z[j]*z[3])
+     cam=new T.PerspectiveCamera(2*Math.atan(h/(2*D.k[1][1]*Math.max(w/D.size[0],h/D.size[1])))*180/Math.PI,ratio,.015,150)
+     cam.position.copy(project(center,true))
+     cam.up.copy(project(y).negate());cam.lookAt(cam.position.clone().add(project(z)))
+   }else{
+     const half=(view==='plan'?span*.55:(Math.hypot(f.w,f.d)*.52+active().height*.23)*Math.max(1,1/ratio))/zoom
+     cam=new T.OrthographicCamera(-half*ratio,half*ratio,half,-half,.01,240)
+     if(view==='plan'){cam.position.copy(focus).add(new T.Vector3(0,80,0));cam.up.set(0,0,-1)}
+     else cam.position.copy(focus).add(new T.Vector3(Math.sin(theta)*Math.cos(tilt),Math.sin(tilt),Math.cos(theta)*Math.cos(tilt)).multiplyScalar(65))
+     cam.lookAt(focus)
+   }
+   renderer.render(scene,cam)
+   const zone=D.shell.zones[i]
+   $('#status').textContent=(mode===1?'Synthetic / inferred':'Planning / separate copy')+' · '+items.length+' elements'
+   hud.textContent=(pending?'ASTRA PREVIEW   /   ':'')+(view==='walk'?'Zone '+(zone||'–')+' · Drag to look · WASD':view==='plan'?'Top view · Drag to move or pan':'Drag to orbit · Scroll to zoom')+'  /  '+f.w.toFixed(2)+' × '+f.d.toFixed(2)+' m · Estimated'
+   $('output').value=(+bar.value).toFixed(1)+'s'
+ }
+ function resetView(){zoom=1;theta=-.48;tilt=1.12;focus.set(0,0,0);dirty=true}
+ function setView(v){
+   view=v
+   if(v!=='walk')stop()
+   for(const b of document.querySelectorAll('[data-view]'))b.classList.toggle('active',b.dataset.view===v)
+   if(renderer)renderer.shadowMap.needsUpdate=true
+   dirty=true
+ }
+ function setMode(n){
+   stop();keys.clear();pending=null;mode=n;dirty=true
+   surface.hidden=hud.hidden=$('#views').hidden=!n
+   canvas.hidden=!!n;pane.hidden=n!==2
+   document.body.classList.toggle('planning',n===2);document.body.classList.toggle('model',!!n)
+   for(const b of tabs.querySelectorAll('[data-mode]'))b.classList.toggle('active',+b.dataset.mode===n)
+   if(n){notify('Review the preview before applying.');setView(n===1?'orbit':'plan');resetView();build();controls()}
+   else $('header b').textContent='Video3D / Scan'
+   if(n)$('header b').textContent='Video3D / Studio'
+ }
+ const lock=['ceiling','floor'],attached=['window','door','opening']
+ function validate(p){
+   if(p.scan!==base.scan||p.version!==1||!Number.isFinite(p.height)||p.height<1.8||p.height>8||!Array.isArray(p.items)||p.items.length>400||p.items[0]?.kind!=='floor'||p.items[1]?.kind!=='ceiling')throw Error('Choose a plan from this scan')
+   const ids=new Set()
+   for(const o of p.items){
+     if(!Object.hasOwn(base.sizes,o.kind)||!surfaces.includes(o.material)||!/^#[0-9a-f]{6}$/i.test(o.color)||!/^\w+-\d+$/.test(o.id)||ids.has(o.id))throw Error('Invalid element')
+     if(!Array.isArray(o.frames)||o.frames.some(n=>!Number.isInteger(n)||n<0||n>=D.seconds.length))throw Error('Invalid evidence reference')
+     ids.add(o.id)
+     if(['x','y','z','turn','w','h','d'].some(k=>!Number.isFinite(o[k])||Math.abs(o[k])>1000)||Math.min(o.w,o.h,o.d)<.005||Math.max(o.w,o.h,o.d)>100)throw Error('Check dimensions')
+     if(attached.includes(o.kind)){
+       const wall=choice(o.parent,p.items)
+       if(wall?.kind!=='wall'||!Number.isFinite(o.along)||Math.abs(o.along)+o.w/2>wall.w/2+.001||o.y<0||o.y+o.h>wall.h+.001)throw Error('Opening must fit inside its wall')
+       if(p.items.some(t=>t!==o&&t.parent===o.parent&&Math.abs(t.along-o.along)<(o.w+t.w)/2-.001))throw Error('Openings cannot overlap')
+     }else if(o.parent)throw Error('Invalid wall attachment')
+   }
+ }
+ function save(){
+   try{localStorage.setItem(storage,JSON.stringify(plan))}
+   catch{$('#saved').textContent='Storage unavailable. Save JSON to keep your plan.'}
+ }
+ function refresh(){
+   if(!choice())selected='floor-1'
+   build();controls()
+ }
+ function commit(p){
+   validate(p);history.push(plan);if(history.length>60)history.shift()
+   future=[];pending=null;plan=p;save();refresh();notify('Plan updated. Scan unchanged.')
+ }
+ function attempt(fn){
+   try{fn()}catch(e){notify(e.message);controls()}
+ }
+ function edit(fn){
+   attempt(()=>{if(pending)throw Error('Apply or cancel the preview first')
+     const next=clone(plan);fn(next,choice(selected,next.items));commit(next)})
+ }
+ function beside(p,o,anchor){
+   if(o===anchor||o.parent||anchor.parent||lock.includes(o.kind)||lock.includes(anchor.kind))throw Error('Choose separate free-standing elements')
+   const footprint=v=>{
+     const a=v.turn*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a))
+     return [(v.w*c+v.d*s)/2,(v.w*s+v.d*c)/2]
+   }
+   const floor=p.items[0],[a,b]=footprint(anchor),[w,d]=footprint(o)
+   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+     const x=anchor.x+dx*(a+w+.09),z=anchor.z+dz*(b+d+.09)
+     if(Math.abs(x)+w>floor.w/2||Math.abs(z)+d>floor.d/2)continue
+     if(p.items.some(v=>{
+       if(v===o||v.parent||lock.includes(v.kind)||v.kind==='rug'||v.y>=o.y+o.h||v.y+v.h<=o.y)return false
+       const [l,r]=footprint(v)
+       return Math.abs(v.x-x)<w+l&&Math.abs(v.z-z)<d+r
+     }))continue
+     o.x=x;o.z=z;o.near=anchor.id;return
+   }
+   throw Error('No clear space beside '+anchor.id+'. Try a smaller piece or another position.')
+ }
+ function add(p,kind,anchor){
+   if(lock.includes(kind)||!Object.hasOwn(base.sizes,kind))throw Error('Choose an available object')
+   let n=1;while(choice(kind+'-'+n,p.items))n++
+   let [w,h,d]=base.sizes[kind]
+   if(kind==='wall')h=p.height
+   const o={id:kind+'-'+n,kind,w,h,d,x:focus.x,y:0,z:focus.z,turn:0,color:'#bfaa8b',material:base.finishes[kind]||'wood',source:'Design',frames:[]}
+   if(attached.includes(kind)){
+     if(anchor?.kind!=='wall')throw Error('Select the host wall first')
+     o.parent=anchor.id;o.along=0;o.y=kind==='window'?.85:0
+     const free=t=>!p.items.some(v=>v.parent===anchor.id&&Math.abs(v.along-t)<(v.w+w)/2+.03)
+     if(!free(0)){
+       const limit=anchor.w/2-w/2
+       for(let a=-limit;a<=limit;a+=.05)if(free(a)){o.along=a;break}
+     }
+   }else if(anchor){
+     beside(p,o,anchor)
+   }
+   p.items.push(o);return o
+ }
+ function remove(p,o){
+   if(!o||lock.includes(o.kind))throw Error('The floor and ceiling stay in the plan')
+   p.items=p.items.filter(v=>v.id!==o.id&&v.parent!==o.id)
+   for(const v of p.items){if(v.near===o.id)delete v.near;if(v.nearest===o.id)delete v.nearest}
+ }
+ function controls(){
+   const o=choice(),menu=$('#parts'),props=$('#properties')
+   menu.replaceChildren()
+   active().items.forEach(v=>menu.add(new Option(v.id,v.id)))
+   menu.value=selected;props.replaceChildren()
+   if(!o)return
+   const ref=o.parent||o.near||o.nearest
+   $('#evidenceLabel').textContent=o.source+(ref?' · '+ref:'')+(o.connects?.length?' · zones '+o.connects.flat().join(' <-> '):'')+' · '+(o.frames?.length||0)+' source views'
+   if(o.kind==='wall')$('#evidenceLabel').textContent+=' / '+active().items.filter(v=>v.parent===o.id).length+' attachments'
+   $('#sourceView').hidden=!o.frames?.length
+   const fields=o.parent?['along','y','w','h','d']:lock.includes(o.kind)?[]:['x','z','y','turn','w','h','d']
+   for(const k of fields){
+     const label=fresh('label',({along:'Wall offset',x:'X',z:'Z',y:'Elevation',turn:'Angle °',w:'Width',h:'Height',d:'Depth'})[k]+(k==='turn'?'':' (m)'))
+     const el=document.createElement('input')
+     el.type='number';el.step=k==='turn'?15:.01;el.value=+o[k].toFixed(3);el.id='prop-'+k
+     el.onchange=()=>edit((p,obj)=>{obj[k]=el.valueAsNumber})
+     label.append(el);props.append(label)
+   }
+   $('#finish').value=o.material;$('#tint').value=o.color;$('#calibrate').value=active().height
+   $('#remove').disabled=lock.includes(o.kind)
+   $('#accept').disabled=!pending;$('#cancel').disabled=!pending
+   $('#undo').disabled=!history.length||!!pending;$('#redo').disabled=!future.length||!!pending
+ }
+ function select(id){selected=id;refresh()}
+ $('#parts').onchange=e=>select(e.target.value)
+ $('#sourceView').onclick=()=>{const frame=choice().frames[0];setMode(0);bar.value=D.seconds[frame];bar.oninput()}
+ for(const k of Object.keys(base.sizes).filter(s=>!lock.includes(s)))$('#catalog').add(new Option(k,k))
+ surfaces.forEach(k=>$('#finish').add(new Option(k,k)))
+ $('#add').onclick=()=>edit((p,obj)=>{const o=add(p,$('#catalog').value,attached.includes($('#catalog').value)?obj:null);validate(p);selected=o.id})
+ $('#remove').onclick=()=>edit(remove)
+ $('#finish').onchange=e=>edit((p,obj)=>obj.material=e.target.value)
+ $('#tint').onchange=e=>edit((p,obj)=>obj.color=e.target.value)
+ $('#restore').onclick=()=>{if(confirm('Restore this plan to its original synthetic layout?'))commit(clone(seed))}
+ $('#undo').onclick=()=>{future.push(plan);plan=history.pop();save();refresh()}
+ $('#redo').onclick=()=>{history.push(plan);plan=future.pop();save();refresh()}
+ $('#calibrate').onchange=e=>edit(p=>{
+   const height=e.target.valueAsNumber
+   for(const o of p.items)for(const k of ['x','y','z','w','h','d','along'])if(k in o)o[k]*=height/p.height
+   p.height=height
+ })
+ $('#export').onclick=()=>{
+   const a=document.createElement('a');a.download='Video3D-plan.json'
+   a.href=URL.createObjectURL(new Blob([JSON.stringify(plan,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+ }
+ $('#import').onclick=()=>$('#file').click()
+ $('#file').onchange=async e=>{
+   const f=e.target.files[0];if(!f)return
+   if(f.size>2000000)return notify('Choose a smaller JSON plan')
+   const txt=await f.text();attempt(()=>commit(JSON.parse(txt)));e.target.value=''
+ }
+ // Local command grammar. All proposals use the same validated edit operations as the inspector.
+ function propose(text){
+   const p=clone(plan)
+   function resolve(s){
+     const match=choice(s==='selected'?selected:s,p.items)
+     if(match)return match
+     const list=p.items.filter(o=>o.kind===s)
+     if(list.length!==1)throw Error('Choose one element by ID, e.g. chair-1')
+     return list[0]
+   }
+   for(let cmd of text.toLowerCase().trim().split(/\s*(?:,|\band then\b|\bthen\b)\s*/)){
+     cmd=cmd.replace(/\b(?:please|the|a|an)\s+/g,'').replace(/\s+/g,' ').replace(/[.!]$/,'')
+     let m
+     if(m=cmd.match(/^(?:paint|make|change|set) (\S+) (?:to )?(\S+)$/)){
+       const list=m[1]==='walls'?p.items.filter(o=>o.kind==='wall'):[resolve(m[1])]
+       for(const o of list){
+         const v=m[2]
+         if(surfaces.includes(v))o.material=v
+         else if(Object.hasOwn(palette,v)||/^#[a-f0-9]{6}$/.test(v)){
+           o.color=palette[v]||v
+           if(v==='oak'||v==='walnut')o.material='wood'
+         }else throw Error('Use a material, color name or #rrggbb')
+       }
+     }else if(m=cmd.match(/^add (\w+)(?: (?:to|on|beside|next to) (\S+))?$/)){
+       add(p,m[1],m[2]?resolve(m[2]):attached.includes(m[1])?resolve('selected'):null)
+     }else if(m=cmd.match(/^(remove|delete) (\S+)$/))remove(p,resolve(m[2]))
+     else if(m=cmd.match(/^move (\S+) (?:beside|next to) (\S+)$/))beside(p,resolve(m[1]),resolve(m[2]))
+     else if(m=cmd.match(/^move (\S+) (left|right|forward|back|up|down) ([\d.]+)\s*(m|cm|meters?)?$/)){
+       const o=resolve(m[1]),dir=m[2],v=+m[3]*(m[4]==='cm'?.01:1)
+       const key=['up','down'].includes(dir)?'y':o.parent?'along':['left','right'].includes(dir)?'x':'z'
+       o[key]+=v*(['left','forward','down'].includes(dir)?-1:1)
+     }else if(m=cmd.match(/^rotate (\S+) (?:by )?(-?[\d.]+)(?: degrees|°)?$/)){
+       const o=resolve(m[1]);if(o.parent)throw Error('Rotate the host wall instead')
+       o.turn+=+m[2]
+     }else if(m=cmd.match(/^(widen|shorten|raise) (\S+) to ([\d.]+)\s*m?$/)){
+       resolve(m[2])[m[1]==='raise'?'h':'w']=+m[3]
+     }else throw Error('Command not recognized. See example instructions.')
+   }
+   validate(p);return p
+ }
+ function answer(text){
+   const q=text.trim().toLowerCase().replace(/[?.!]$/,'').replace(/\bthe\s+/g,'')
+   const m=q.match(/^(how big is|size of|dimensions of|what is near|what's near|what is beside|find|show|where is|what material is) ([-\w]+)$/)
+   if(!m)return false
+   const o=choice(m[2]==='selected'?selected:m[2])||plan.items.find(v=>v.kind===m[2])
+   if(!o)throw Error('Choose an element from the scene list.')
+   select(o.id)
+   const center=obj=>{
+     if(!obj.parent)return [obj.x,obj.z]
+     const p=choice(obj.parent),a=p.turn*Math.PI/180
+     return [p.x+obj.along*Math.cos(a),p.z-obj.along*Math.sin(a)]
+   }
+   const [x,z]=center(o),dimension=v=>v.toFixed(2)+' m'
+   if(/near|beside/.test(m[1])){
+     const list=plan.items.filter(v=>v!==o&&!lock.includes(v.kind)&&v.kind!=='wall').map(v=>{
+       const [a,b]=center(v)
+       return [v.id,Math.hypot(x-a,z-b)]
+     }).sort((a,b)=>a[1]-b[1])
+     notify('Nearest to '+o.id+' by estimated floor-plan centers: '+list.slice(0,3).map(([id,d])=>id+' ('+dimension(d)+')').join(', '))
+   }else if(/show|find|where/.test(m[1])){
+     setView('plan');focus.set(x,0,z);zoom=lock.includes(o.kind)?1:2.2
+     notify(o.id+' at X '+dimension(x)+', Z '+dimension(z)+(o.parent?' on '+o.parent:'')+'. '+o.source+'.')
+   }else if(m[1].includes('material')){
+     notify(o.id+' uses '+o.material+' '+o.color+'. Finish is an estimate or a design choice.')
+   }else notify(o.id+' estimated width, height and depth: '+[o.w,o.h,o.d].map(dimension).join(' x '))
+   return true
+ }
+ $('#assistant').onsubmit=e=>{
+   e.preventDefault()
+   pending=null;refresh()
+   attempt(()=>{
+     if(answer($('#command').value))return
+     pending=propose($('#command').value)
+     refresh();notify('Preview only. Apply to keep these edits or cancel to discard.')
+   })
+ }
+ $('#accept').onclick=()=>{if(pending)commit(pending)}
+ $('#cancel').onclick=()=>{pending=null;refresh();notify('Preview discarded.')}
+ const ray=new T.Raycaster(),ground=new T.Plane(new T.Vector3(0,1,0),0)
+ function pointer(e){
+   const r=surface.getBoundingClientRect()
+   ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},cam)
+   return ray.ray.intersectPlane(ground,new T.Vector3())
+ }
+ function hit(){
+   const hits=ray.intersectObjects(roots.filter(g=>g.visible),true)
+   return hits.find(r=>r.object.visible)?.object.parent.userData.id
+ }
+ surface.onpointerdown=e=>{
+   if(!cam||drag)return
+   surface.setPointerCapture(e.pointerId)
+   const pos=pointer(e),id=hit(),o=choice(id)
+   drag={x:e.clientX,y:e.clientY,pos,id,orig:o&&clone(o),moved:false}
+ }
+ surface.onpointermove=e=>{
+   if(!drag||!surface.hasPointerCapture(e.pointerId))return
+   const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+   if(Math.abs(dx)+Math.abs(dy)<2)return
+   drag.moved=true
+   if(view==='walk'){yaw+=dx*.004;pitch+=dy*.004}
+   else if(view==='orbit'){theta-=dx*.008;tilt=T.MathUtils.clamp(tilt+dy*.006,.16,1.56)}
+   else{
+     const now=pointer(e),o=drag.orig
+     if(mode===2&&!pending&&o&&drag.id&&!lock.includes(o.kind)&&!o.parent){
+       const group=roots.find(g=>g.userData.id===drag.id)
+       group.position.set(o.x+now.x-drag.pos.x,o.y,o.z+now.z-drag.pos.z)
+       drag.end=group.position.clone()
+     }else focus.sub(now.sub(drag.pos))
+   }
+   drag.x=e.clientX;drag.y=e.clientY;dirty=true
+ }
+ surface.onpointerup=e=>{
+   const d=drag;drag=null
+   if(!d||mode!==2||pending)return
+   if(d.end){
+     selected=d.id;edit((p,o)=>{o.x=d.end.x;o.z=d.end.z})
+   }else if(!d.moved&&d.id)select(d.id)
+ }
+ surface.onpointercancel=()=>{drag=null;refresh()}
+ surface.onwheel=e=>{
+   if(view!=='walk'){e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(-e.deltaY*.0015),.35,9);dirty=true}
+ }
+ tabs.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(+b.dataset.mode))
+ tabs.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view))
+ $('#command').oninput=()=>{if(pending){pending=null;refresh();notify('Preview cleared. Submit to preview the new command.')}}
+ $('#fit').onclick=()=>{resetView();reset()}
+ play.addEventListener('click',()=>{if(mode)setView('walk')})
+ bar.addEventListener('input',()=>{if(mode)setView('walk')})
+ window.addEventListener('resize',()=>dirty=true)
+ try{
+   const data=localStorage.getItem(storage)
+   if(data){const prior=JSON.parse(data);validate(prior);plan=prior}
+ }catch{notify('Local copy unavailable. Use Save JSON.')}
+ return {draw,get mode(){return mode}}
+})()
+
+ const open=i=>{
+   bar.value=times[i];reset()
+   if(!studio.mode)$('[data-mode="1"]').click()
+   dirty=true
+ }
+ $('[data-mode="0"]').addEventListener('click',exit)
+ $('#saved').textContent='Session only. Save JSON to keep edits. Exports contain private floor plan data.'
+ const zoomBtn=(id,dy)=>$(id).onclick=()=>$('#studioCanvas').dispatchEvent(new WheelEvent('wheel',{deltaY:dy}))
+ zoomBtn('#zoomIn',-185);zoomBtn('#zoomOut',185)
+ function tick(now){
+   const dt=Math.min(.12,(now-prev)/1000);prev=now
+   if(playing){bar.value=+bar.value+dt;dirty=true;if(+bar.value>=end-.01)stop()}
+   if(studio.mode&&(dirty||keys.size)&&window.innerWidth){
+     let i=times.findIndex(t=>t>=+bar.value)
+     if(i<0)i=times.length-1
+     const a=Math.max(0,i-1),frac=(+bar.value-times[a])/(times[i]-times[a]||1)
+     let [x,y,z]=D.cams[i].map((row,j)=>row.map((v,k)=>v*frac+D.cams[a][j][k]*(1-frac)))
+     ;[x,z]=rotate(x,z,yaw);[y,z]=rotate(y,z,pitch)
+     const forward=keys.has('w')-keys.has('s'),right=keys.has('d')-keys.has('a')
+     for(let j=0;j<3;j++)move[j]+=dt*(forward*z[j]+right*x[j])
+     for(const row of [x,y,z])for(let j=0;j<3;j++)row[3]-=row[j]*move[j]
+     studio.draw(x,y,z,i);dirty=false
+   }
+   requestAnimationFrame(tick)
+ }
+ open(index);requestAnimationFrame(tick)
+ return open
+}

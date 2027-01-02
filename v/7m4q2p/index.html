@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a1018">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; media-src blob:; img-src blob: data:; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'; media-src blob:; img-src blob: data:; base-uri 'none'">
 <title>Atlas · Walkthrough</title>
 <style>
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
@@ -57,6 +57,12 @@ main.video #cleanBox{display:none}
 #evidence i{position:absolute;border:2px solid #94f5d8;box-shadow:0 0 0 1px #102433}
 #evidence button{width:auto;display:inline-flex;align-items:center;justify-content:center;font-size:14px;white-space:nowrap;padding:0 15px;border-radius:24px}
 #jump{background:#94f5d8;color:#102433}
+#studioRow{display:flex;gap:8px;position:fixed;top:calc(max(14px,env(safe-area-inset-top)) + 108px);left:50%;transform:translateX(-50%);white-space:nowrap}
+#studioRow #cleanBox{position:static;transform:none;margin:0}
+#openStudio{font-size:13px;background:var(--accent);color:#092225;border-radius:22px;width:auto;height:37px;padding:0 15px}
+.mapping #studioRow,.video #studioRow,main:has(#exit:not([hidden])) #studioRow #openStudio{display:none}
+#studioFrame{position:fixed;inset:0;border:0;background:#09111a;width:100%;height:100%;touch-action:auto}
+@media(max-height:480px){#studioRow{top:auto;bottom:var(--bottom)}}
 </style></head><body>
 <canvas id="view"></canvas>
 <main hidden>
@@ -73,16 +79,16 @@ main.video #cleanBox{display:none}
 <button id="mapFit">Fit</button><button id="mapIn" aria-label="Zoom map in">+</button><button id="cw" aria-label="Rotate right">&#8635;</button>
 </div></div>
 <nav><button id="movie">▶ Play video</button><button id="tour">▶ 3D tour</button><button id="exit" hidden>Explore</button><button id="mapTab" aria-controls="planBox" aria-pressed="false">Floor map</button></nav>
-<label id="cleanBox"><input id="clean" type="checkbox" checked>Clean reconstruction</label>
+<div id="studioRow"><label id="cleanBox"><input id="clean" type="checkbox" checked>Clean reconstruction</label><button id="openStudio">Studio</button></div>
 <header><b>ATLAS</b><input id="path" type="range" min="0" aria-label="Recorded camera position"><time></time><button id="home" aria-label="Reset view">↺</button><button id="info" aria-label="Controls">?</button></header>
 <div id="stick" aria-label="Movement joystick"><div></div></div>
 <aside><button id="up" aria-label="Rise">↑</button><button id="plus" aria-label="Zoom in">+</button><button id="down" aria-label="Descend">↓</button><button id="minus" aria-label="Zoom out">−</button><output>1.0×</output></aside>
 <footer>WASD move　·　Drag to look　·　↑ ↓ height　·　Scroll to zoom</footer>
-<div id="help" hidden><b>EXPLORE THE SCAN &nbsp; / &nbsp; v10</b>
+<div id="help" hidden><b>EXPLORE THE SCAN &nbsp; / &nbsp; v11</b><p>Choose Studio for a synthetic reconstruction and local planning edits. Use Save JSON to keep a private copy.</p>
 <p>Play the silent GoPro footage or follow the same path in 3D. Use the timeline to seek. Choose Explore to take control.</p>
 <p>Move with the left stick or WASD. Drag the scene to look around. Hold ↑ or ↓ to change height.</p>
 <p>Pinch, scroll or tap + and − to zoom. Slide the timeline to return to a recorded viewpoint. Tap ↺ to reset.</p>
 <p>Clean reconstruction blends nearby colors and projected photos across missing surfaces. Turn it off to compare the original walkthrough. Use video to check actual conditions.</p><p>This reconstruction uses estimated surfaces. Gaps and distortions are visible away from the camera path.</p><button id="resume">Continue</button></div>
-</main>
+</main><iframe id="studioFrame" title="Synthetic and planning studio" hidden></iframe>
 <section><b>ATLAS　/　3D WALK</b><p id="status">Opening walkthrough…</p><progress max="16" value="0"></progress></section>
-<script src="plan.js?v=10"></script><script src="tour.js?v=10"></script></body></html>
+<script src="plan.js?v=10"></script><script src="tour.js?v=11"></script></body></html>

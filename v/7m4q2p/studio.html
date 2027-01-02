@@ -1,0 +1,89 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video3D · Studio</title>
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'">
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#0c1117;color:#eef6fc;font:15px system-ui;max-width:1080px;padding:2vh 3vw}
+header,footer{display:flex;align-items:center;gap:12px;margin:12px 0}header{justify-content:space-between}
+small,output{color:#94ded3;font:13px monospace}main{position:relative;background:#050608;border-radius:15px;overflow:hidden}
+canvas{display:block;width:100%;height:69vh;cursor:grab;touch-action:none}
+aside{position:absolute;right:2%;bottom:3%;width:min(29%,240px);cursor:zoom-in}
+aside.large{width:85%;right:7%;bottom:5%;cursor:zoom-out}img{display:block;width:100%;border-radius:8px}
+i{position:absolute;border:2px solid white;background:#de4623;width:12px;height:12px;border-radius:50%;transform:translate(-50%,-50%)}
+input{flex:1;min-width:35px;accent-color:#73e5ce}
+button{background:#203543;color:white;border:0;border-radius:9px;padding:11px;cursor:pointer}
+#play{background:#8be6d2;color:#112727;min-width:62px}p{color:#a4b3c6;font-size:13px}
+dialog{width:min(760px,95vw);color:white;background:#131e29;border:1px solid #416371;border-radius:15px}
+dialog::backdrop{background:#070e17e6}
+.labels{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;color:#94ded3;margin:12px 0}
+#strip{width:100%;background-size:100% auto}
+select{max-width:55%;color:white;background:#223745;padding:10px;border:0;border-radius:6px}
+</style><header><b>Video3D / Studio</b><small id="status">Open Studio from the unlocked Atlas tour.</small></header>
+<main><canvas></canvas></main>
+<footer><button id="play">Play</button><input type="range" id="time" aria-label="Recorded camera position" step=".01"><output></output></footer><style>
+body.styled{max-width:1500px;padding:16px 3vw;background:#09111a;color:#e8edf3}
+.styled header{flex-wrap:wrap}.styled header b{font-size:18px;letter-spacing:.02em}
+#studioTabs,#views,.tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#studioTabs{margin-bottom:14px}
+#studioTabs button,#views button,#editor button{background:#1b2b3a;border:1px solid #324456;color:#e4ecfa;font:600 13px system-ui;padding:9px 13px}
+#studioTabs .active,#views .active,#editor .go{color:#08241f;background:#92ebcf}
+#studioTabs small{margin-left:auto}#views{margin-left:auto}
+.styled main{border:1px solid #2c4051;border-radius:16px}
+.styled main canvas{height:68vh}
+#workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.planning #workspace{grid-template-columns:minmax(0,1fr) 310px}
+#editor{background:#101e2a;padding:16px;border:1px solid #2c4051;border-radius:16px;max-height:68vh;overflow:auto;color:#c1d0db;font-size:13px}
+#editor input,#editor select,#studioTabs input{padding:8px;border-radius:6px;background:#081422;color:white;width:100%;max-width:none;border:1px solid #314456;margin:4px 0 8px;font:14px system-ui}
+#editor input[type=color]{height:37px;padding:3px}
+#editor h3{font-size:11px;color:#99edda;letter-spacing:.17em;text-transform:uppercase;margin:10px 0}
+#editor hr{border:0;border-top:1px solid #2e414e;margin:14px 0}
+#editor .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+#editor button{font-size:12px;padding:7px 10px}#editor #remove{color:#ffaaa6}
+#editor p{line-height:1.4;margin:6px 0 10px}
+#editor .tools select{flex:1;min-width:88px}
+#editor button:disabled{opacity:.45}
+#notice{color:#ffdb9a;line-height:1.5}
+#views[hidden],#editor[hidden],#workspace [hidden],.model #workspace aside,.model #scanLabels{display:none}
+#studioCanvas{touch-action:none;outline:none}
+#hud{position:absolute;left:14px;bottom:14px;pointer-events:none;max-width:90%;background:#091523db;border-radius:10px;padding:10px 15px;color:#c7ebdf;font:12px system-ui}
+#workspace main{align-self:start}.model header select{display:none}#editor summary{cursor:pointer}
+@media(max-width:850px){.planning #workspace{grid-template-columns:minmax(0,1fr)}.planning main canvas{height:48vh}#editor{max-height:none}#views{margin-left:0}#studioTabs button{padding:8px 10px}#studioTabs small{margin-left:0}}
+</style>
+<nav id="studioTabs" aria-label="Property modes">
+<button data-mode="0" class="active">Scan</button><button data-mode="1">Synthetic</button><button data-mode="2">Planning</button>
+<div id="views" hidden><button data-view="orbit">Dollhouse</button><button data-view="plan">Floor plan</button><button data-view="walk">Walk</button><button id="fit">Fit</button><button id="zoomOut" aria-label="Zoom out">-</button><button id="zoomIn" aria-label="Zoom in">+</button></div>
+</nav>
+<section id="workspace">
+<section id="editor" hidden>
+<h3>Astra &nbsp; / &nbsp; Local commands</h3>
+<form id="assistant"><input aria-label="Astra instruction" id="command" placeholder="Paint walls sage" autocomplete="off">
+<div class="tools"><button class="go">Ask / Preview</button><button type="button" id="accept" disabled>Apply</button><button type="button" id="cancel">Cancel</button></div></form>
+<p role="status" id="notice">Review the preview before applying.</p>
+<details><summary>Example instructions</summary>
+<p>Show desk-1<br>What is near desk-1?<br>How big is wall-2?<br>What material is floor?<br>Paint walls sage<br>Make floor oak<br>Add a chair beside desk-1<br>Move chair-1 beside desk-1<br>Move chair-1 right 0.5 m<br>Rotate desk-1 90<br>Add a window to wall-2<br>Widen opening-1 to 1.1 m<br>Remove chair-1</p></details>
+<hr><h3>Scene</h3>
+<select id="parts" aria-label="Select element"></select>
+<p id="evidenceLabel"></p><button id="sourceView">View scan evidence</button>
+<div class="tools"><select id="catalog" aria-label="New element"></select><button id="add">+ Add</button><button id="remove">Remove</button></div>
+<div class="grid" id="properties"></div>
+<div class="grid"><label>Finish<select id="finish"></select></label><label>Color<input id="tint" type="color"></label></div>
+<div class="tools"><button id="undo">Undo</button><button id="redo">Redo</button><button id="restore">Reset plan</button></div>
+<hr><h3>Project</h3><p>Geometry, colors and materials are estimates. The perimeter includes unobserved areas. Never use this model for damage assessment.</p>
+<label>Reference ceiling height (m)<input id="calibrate" type="number" step=".01" min="1.8" max="8"></label>
+<p>Recalibrates all dimensions proportionally. Enter a measured height to set scale.</p>
+<div class="tools"><button id="export">Save JSON</button><button id="import">Load JSON</button><input type="file" hidden id="file" accept=".json"></div>
+<p id="saved">Edits stay in Planning. Export a copy for another device.</p>
+</section></section>
+<style>
+@media(max-width:850px){
+ body.styled{padding:10px}
+ #studioTabs button,#views button{font-size:12px;padding:8px}
+ #views{gap:4px}
+ .styled main canvas{height:58dvh}
+ .planning main canvas{height:42dvh}
+ #editor input,#editor select{font-size:16px}
+ #hud{font-size:11px;padding:6px}
+}
+</style><script src="three.min.js?v=11"></script><script src="studio.js?v=11"></script></body></html>
