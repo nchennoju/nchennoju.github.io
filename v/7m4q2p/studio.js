@@ -126,8 +126,64 @@ studio=(()=>{
    }
    return matCache.get(key)
  }
+ // Only use the original tile for the corresponding measured finish.
+ // Paint edits can change its tint. Material replacements use their own maps.
+ const tiles=new Map()
+ function sampled(o,original){
+   const sample=base.swatches?.[o.id],source=base.items.find(b=>b.id===o.id)
+   if(!sample||!source||source.material!==o.material||source.kind!==o.kind)return original
+   const key=JSON.stringify([o.id,o.color])
+   if(matCache.has(key))return matCache.get(key)
+   if(!tiles.has(o.id)){
+     const tex=new T.TextureLoader().load('data:image/jpeg;base64,'+sample.jpeg,()=>{dirty=true})
+     tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4
+     tiles.set(o.id,tex)
+   }
+   const m=original.clone(),tex=tiles.get(o.id)
+   const horizontal=['floor','rug','ceiling','desk','table'].includes(o.kind)
+   tex.repeat.set(Math.max(1,source.w/.45),Math.max(1,(horizontal?source.d:source.h)/.45))
+   m.bumpMap=tex;m.bumpScale=o.material==='paint'?.00045:.0016
+   if(o.kind!=='wall'){m.map=tex;m.color.multiplyScalar(1.15)}
+   else{
+     // Multiply the measured grain into the existing vertical shading.
+     m.onBeforeCompile=shader=>{
+       shader.uniforms.grain={value:tex}
+       shader.fragmentShader='uniform sampler2D grain;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+         '#include <map_fragment>\n diffuseColor.rgb*=mix(1.,texture2D(grain,vBumpMapUv).r*1.15,.55);')
+     }
+   }
+   matCache.set(key,m);return m
+ }
+ // Reusable furniture meshes in normalized local coordinates.
+ const spindle=new T.LatheGeometry([[.47,0],[.5,.03],[.42,.12],[.32,.16],[.32,.56],[.23,.61],[.23,.94],[.46,1]].map(p=>new T.Vector2(...p)),24)
+ const wheel=new T.TorusGeometry(.34,.16,8,18)
+ const backrest=soft.clone()
+ const backPos=backrest.attributes.position
+ for(let i=0;i<backPos.count;i++){
+   const x=backPos.getX(i),y=backPos.getY(i)
+   backPos.setXYZ(i,x*(1-.26*y*y),y,backPos.getZ(i)+2*x*x+.38*Math.cos(5*y)-y*.75)
+ }
+ backrest.computeVertexNormals()
+ const arm=new T.TubeGeometry(new T.CatmullRomCurve3([
+   new T.Vector3(0,0,-.25),new T.Vector3(0,.76,-.24),new T.Vector3(0,1,0),new T.Vector3(0,1,.24)
+ ]),12,.045,8,false)
+ const keyboard=(()=>{
+   const cv=document.createElement('canvas');cv.width=512;cv.height=192
+   const c=cv.getContext('2d')
+   c.fillStyle='#1f2326';c.fillRect(0,0,512,192)
+   for(let j=0;j<6;j++)for(let i=0;i<16;i++){
+     if(j===5&&i>3&&i<10)continue
+     const width=j===5&&i===3?218:26
+     c.fillStyle='#55595d';c.fillRect(4+i*32,4+j*32,width,26)
+     c.fillStyle='#34383c';c.fillRect(4+i*32,6+j*32,width,24)
+     c.fillStyle='#bbb';c.fillRect(9+i*32,10+j*32,5,3)
+   }
+   const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace
+   return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.002,roughness:.6})
+ })()
+
  function make(o,items){
-   const g=new T.Group(),m=material(o.color,o.material),{w,h,d,kind:k}=o
+   const g=new T.Group(),m=sampled(o,material(o.color,o.material)),{w,h,d,kind:k}=o
    g.userData.id=o.id
    g.position.set(o.x,o.y,o.z);g.rotation.y=o.turn*Math.PI/180
    if(o.parent){
@@ -148,7 +204,7 @@ studio=(()=>{
      const holes=items.filter(v=>v.parent===o.id).sort((a,b)=>a.along-b.along)
      function panel(l,r,lo,hi){
        if(r-l<.0001||hi-lo<.0001)return
-       const panelMesh=part(r-l,hi-lo,d,(l+r)/2,(hi+lo)/2,0,o.material==="paint"?wallFinish(o.color):m)
+       const panelMesh=part(r-l,hi-lo,d,(l+r)/2,(hi+lo)/2,0,o.material==="paint"?sampled(o,wallFinish(o.color)):m)
        if(lo>0)panelMesh.userData.header=true
        if(lo===0)part(r-l,.083,d+.026,(l+r)/2,.0415,0,trim)
      }
@@ -182,7 +238,32 @@ studio=(()=>{
      }
      part(w+.06,.065,thick,0,h,0,trim).userData.header=true
      if(k!=='opening')part(w,.016,thick+.02,0,h+.01,0,material(k==='window'?'#40b3d1':'#a35b29')).userData.symbol=true
-   }else if(k==='chair'||k==='sofa'||k==='bed'){
+   }else if(k==='chair'){
+     const radius=Math.min(w,d)*.43
+     part(.095,.35*h,.095,0,.065*h,0,dark,spindle)
+     for(let i=0;i<5;i++){
+       const a=i*Math.PI*.4,s=Math.sin(a),c=Math.cos(a)
+       part(.035,h*.04,radius,s*radius*.5,h*.105,c*radius*.5,dark,soft).rotation.y=a
+       part(.065,.065,.065,s*radius,.034,c*radius,dark,wheel).rotation.y=a+Math.PI/2
+     }
+     part(.91*w,.12*h,.83*d,0,h*.44,.035*d)
+     part(.85*w,.5*h,.1*d,0,h*.74,-.375*d,m,backrest)
+     for(const side of [-1,1]){
+       part(.31,h*.21,d,side*w*.44,h*.44,0,dark,arm)
+       part(w*.12,.035,d*.51,side*w*.44,h*.65,0,dark,soft)
+     }
+   }else if(k==='desk'){
+     part(w,.04,d,0,h-.02,0)
+     part(w*.87,.06,.05,0,h-.085,-.24*d,dark)
+     for(const side of [-1,1]){
+       part(.065,h-.065,.075,side*w*.4,(h-.04)/2,-.06*d,dark)
+       part(.075,.04,.84*d,side*w*.4,.022,0,dark,soft)
+       part(.09,.035,.73*d,side*w*.4,h-.058,0,dark)
+     }
+     if(w>.85&&d>.42){
+       part(.42,.019,.14,-.03,h+.011,.25*d,keyboard)
+       part(.071,.036,.106,.265,h+.018,.24*d,dark,orb)
+     }   }else if(k==='sofa'||k==='bed'){
      const bed=k==='bed',sofa=k==='sofa',seat=bed?.75:.47
      legs(h*.32);part(w,h*.19,d,0,h*(seat-.09),0)
      part(w,h*(1-seat),d*.13,0,h*(seat+(1-seat)/2),-d*.43)
@@ -190,7 +271,7 @@ studio=(()=>{
      if(sofa||bed)for(let s of [-1,1]){
        part(.43*w,.18*h,.29*d,s*.23*w,h*(seat+.09),-d*.22,trim,orb)
      }
-   }else if(k==='desk'||k==='table'){
+   }else if(k==='table'){
      legs(h-.07);part(w,.07,d,0,h-.035,0)
      for(const side of [-1,1]){
        part(w*.82,.065,.025,0,h-.103,side*d*.38,wood)
@@ -207,12 +288,21 @@ studio=(()=>{
        }
      }else for(let s of [-1,1]){
        part(w*.48,h*.93,.025,s*w*.246,h/2,d*.48)
+       if(k==='cabinet'){
+         for(const t of [-1,1]){
+           part(w*.042,h*.93,.012,s*w*.246+t*w*.22,h/2,d*.48+.015)
+           part(w*.40,.056,.012,s*w*.246,h/2+t*(h*.465-.028),d*.48+.015)
+         }
+       }
        part(.018,.13,.032,s*.048,h*.59,d*.48+.025,brass)
      }
    }else if(k==='art'||k==='screen'||k==='mirror'){
      part(w,h,d,0,h/2,0,k==='art'?wood:dark)
      if(k==='screen'){
-       part(.065,.15,.06,0,-.03,0,dark);part(.32,.018,.19,0,-.081,0,dark)
+       part(.05,.18,.04,0,-.004,-.02,dark)
+       part(.26,.018,.16,0,-.08,0,dark,soft)
+       part(.13,.13,.045,0,.24*h,-.57*d,dark,soft)
+       part(.006,.004,.004,.39*w,.022,.52*d,trim,orb)
      }
      for(let s of [-1,1]){
        part(w*.91,h*.92,.01,0,h/2,s*d*.51,k==='art'?trim:k==='screen'?material('#181e26','metal'):m)

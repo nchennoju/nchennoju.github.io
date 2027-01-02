@@ -7,13 +7,125 @@ const shader=(type,src)=>{
  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
  return s;
 };
+// Project only traversed air and opening approaches into scan coordinates.
+// RGB encodes clearance, protected height and aperture height in metres / 4.
+const passageGLSL=`
+uniform sampler2D passageMask;
+uniform mat4 passageSpace;
+uniform bool filterPassage;
+bool aperture(vec3 p){
+  if(!filterPassage)return false;
+  vec3 q=(passageSpace*vec4(p,1.)).xyz;
+  return all(greaterThanEqual(q.xy,vec2(0.)))&&all(lessThanEqual(q.xy,vec2(1.)))&&q.z>.025&&q.z<textureLod(passageMask,q.xy,0.).b*4.;
+}
+bool inPassage(vec3 p){
+  if(!filterPassage)return false;
+  vec3 q=(passageSpace*vec4(p,1.)).xyz;
+  if(any(lessThan(q.xy,vec2(0.)))||any(greaterThan(q.xy,vec2(1.))))return false;
+  vec2 heights=textureLod(passageMask,q.xy,0.).rg*4.;
+  return q.z>max(.085,heights.g)&&q.z<heights.r;
+}`
+function passageMap(gl,data,programs,transform=p=>p){
+ const {items,origin,scale,axes}=data.design
+ const floor=items.find(o=>o.kind==='floor')
+ const w=floor.w,d=floor.d,n=512,mask=new Uint8Array(n*n*4)
+ // The transform maps solve coordinates to the rendering frame by a similarity.
+ const plus=(a,b)=>a.map((x,i)=>x+b[i]),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0)
+ const zero=transform([0,0,0])
+ const rows=[0,1,2].map(j=>{
+   const a=transform(axes[j]).map((x,i)=>x-zero[i])
+   const v=a.map(x=>x/dot(a,a)),unit=[scale/w,-scale/d,scale][j]
+   return [...v.map(x=>x*unit),(j===2?0:.5)-(origin[j]+dot(v,zero))*unit]
+ })
+ const matrix=[0,1,2,3].flatMap(i=>[...rows.map(r=>r[i]),i===3?1:0])
+ function stamp(x,z,rx,rz,angle,height,channel=0,round=false){
+   const r=Math.hypot(rx,rz),c=Math.cos(angle),s=Math.sin(angle)
+   const value=Math.min(255,Math.round(height*255/4))
+   const startX=Math.max(0,Math.floor(n*(.5+(x-r)/w))),endX=Math.min(n,n*(.5+(x+r)/w))
+   const startZ=Math.max(0,Math.floor(n*(.5+(z-r)/d))),endZ=Math.min(n,n*(.5+(z+r)/d))
+   for(let j=startZ;j<endZ;j++)for(let i=startX;i<endX;i++){
+     const u=((i+.5)/n-.5)*w-x,v=((j+.5)/n-.5)*d-z
+     const a=(u*c-v*s)/rx,b=(v*c+u*s)/rz
+     if(round?a*a+b*b>1:Math.max(Math.abs(a),Math.abs(b))>1)continue
+     const idx=(j*n+i)*4+channel
+     mask[idx]=Math.max(mask[idx],value)
+   }
+ }
+ const path=data.cams.map(cam=>{
+   const eye=[0,1,2].map(j=>-cam.reduce((sum,row)=>sum+row[j]*row[3],0))
+   return [(dot(eye,axes[0])-origin[0])*scale,(origin[1]-dot(eye,axes[1]))*scale]
+ })
+ for(const [x,z] of path)stamp(x,z,.65,.65,0,2.15,0,true)
+ for(const o of items){
+   if(['door','opening'].includes(o.kind)){
+     const wall=items.find(p=>p.id===o.parent)
+     if(!wall)continue
+     const a=wall.turn*Math.PI/180,c=Math.cos(a),s=Math.sin(a)
+     const x=wall.x+c*o.along,z=wall.z-s*o.along
+     stamp(x,z,o.w*.485,.075,a,o.h-.03,2)
+     if(o.kind==='opening')stamp(x,z,o.w*.45,.66,a,o.h-.06)
+     for(const side of [-1,1]){
+       // Keep the leaf, jambs and any unvisited side of a closed door.
+       if(path.some(([u,v])=>Math.abs((u-x)*c-(v-z)*s)<o.w*.65&&Math.abs((u-x)*s+(v-z)*c-side*.45)<.6))
+         stamp(x+side*s*.48,z+side*c*.48,o.w*.55,.385,a,o.h-.06)
+     }
+     if(o.kind==='door')stamp(x,z,o.w*.54,.09,a,o.h+.05,1)
+   }else if(!o.parent&&!['wall','floor','ceiling','rug','lamp'].includes(o.kind)){
+     const desk=o.kind==='desk'||o.kind==='table'
+     stamp(o.x,o.z,o.w/2+.09,o.d/2+.09,o.turn*Math.PI/180,o.y+o.h+(desk?.86:.12),1)
+   }
+ }
+ const unit=gl.getParameter(gl.ACTIVE_TEXTURE),prior=gl.getParameter(gl.CURRENT_PROGRAM)
+ gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,n,n,0,gl.RGBA,gl.UNSIGNED_BYTE,mask)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+ for(const p of programs){
+   gl.useProgram(p)
+   gl.uniformMatrix4fv(gl.getUniformLocation(p,'passageSpace'),false,matrix)
+   gl.uniform1i(gl.getUniformLocation(p,'passageMask'),7)
+ }
+ gl.activeTexture(unit);gl.useProgram(prior)
+}
+
+// Atlas seams duplicate vertices. Reconnect identical positions before
+// classifying fragments so large textured planes survive the path filter.
+function islandSizes(vertices,faces){
+ const count=vertices.length/3,parent=new Int32Array(count),triangles=new Uint32Array(count)
+ const weld=new Map()
+ for(let i=0;i<count;i++){
+   const k=(vertices[i*3]*65536+vertices[i*3+1])*65536+vertices[i*3+2]
+   const prev=weld.get(k)
+   if(prev===undefined){weld.set(k,i);parent[i]=i}
+   else parent[i]=prev
+ }
+ weld.clear()
+ function root(i){
+   while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}
+   return i
+ }
+ for(let i=0;i<faces.length;i+=3){
+   let a=root(faces[i])
+   for(let j=1;j<3;j++){
+     let b=root(faces[i+j])
+     if(a===b)continue
+     if(triangles[a]<triangles[b])[a,b]=[b,a]
+     parent[b]=a;triangles[a]+=triangles[b]
+   }
+   triangles[a]++
+ }
+ const result=new Uint16Array(count)
+ for(let i=0;i<count;i++)result[i]=Math.min(65535,triangles[root(i)])
+ return result
+}
+
 async function openTour(){
  const token=location.hash.substring(1);
  if(!/^[\w-]{43}$/.test(token))throw Error('Open the full shared link, including the part after #.');
  if(!gl||!gl.getContextAttributes().stencil)throw Error('This walkthrough needs WebGL 2 with stencil support.');
  const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
  async function load(name,img=false){
-  const response=await fetch(name+'.bin'+(name==='clean'?'?v=4':name==='features'?'?v=10':name==='studio'?'?v=11':''));
+  const response=await fetch(name+'.bin'+(name==='clean'?'?v=4':name==='features'?'?v=10':name==='studio'?'?v=13':''));
   if(!response.ok)throw Error('Scan unavailable. Please retry in a moment.');
   const bytes=new Uint8Array(await response.arrayBuffer());
   const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:new TextEncoder().encode(name)},key,bytes.subarray(12));
@@ -30,6 +142,8 @@ async function openTour(){
  const meta=JSON.parse(new TextDecoder().decode(await load('meta')));
  const prog=gl.createProgram();
  gl.attachShader(prog,shader(gl.VERTEX_SHADER,`#version 300 es
+ layout(location=3)in float component;
+ flat out float support;
  layout(location=0)in vec3 xyz;
  layout(location=1)in vec3 rgb;
  layout(location=2)in vec2 coord;
@@ -45,7 +159,7 @@ async function openTour(){
  out vec3 pos,color;
  out vec2 uv;
  void main(){
-   pos=xyz*scale;color=rgb;uv=coord;
+   support=component;pos=xyz*scale;color=rgb;uv=coord;
    if(overhead){
      vec3 q=(planAxes*pos-planLow)/planSize;
      // Orthographic depth clips the ceiling and keeps the highest remaining surface.
@@ -63,6 +177,7 @@ async function openTour(){
  }`));
  gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,`#version 300 es
  precision highp float;
+ flat in float support;
  in vec3 pos,color;
  in vec2 uv;
  uniform vec3 eye;
@@ -72,6 +187,7 @@ async function openTour(){
  uniform mat3 rotations[4];
  uniform highp int layer;
  uniform bool clean,overhead;
+ ${passageGLSL}
  uniform sampler2D roomAtlas;
  // Project only photographs from the hall side onto this scan's framed wall.
  // The ordinary room atlas merges samples from both sides of thin partitions.
@@ -97,6 +213,9 @@ async function openTour(){
  }
  out vec4 result;
  void main(){
+  if(clean&&!overhead&&layer==3&&aperture(pos))discard;
+  bool passage=clean&&!overhead&&layer<2&&inPassage(pos);
+  if(passage&&support<1800.)discard;
   if(layer==5){result=vec4(color,1.);return;}
   if(layer==4){
 
@@ -108,6 +227,7 @@ async function openTour(){
   if(layer!=2){
    vec3 sum=vec3(0.),ray=normalize(pos-eye);
    float total=0.,best=0.;
+   int clearViews=0,surfaceViews=0;
    for(int i=0;i<4;i++){
     vec3 d=pos-cameras[i].xyz,cam=rotations[i]*d;
     if(cam.z<=0.)continue;
@@ -118,6 +238,12 @@ async function openTour(){
     float z=textureLod(depths,st,0.).r*2.55;
     if(z<=0.&&!clean)continue;
     float dist=length(eye-cameras[i].xyz),eps=.012+.035*z;
+    // A farther valid return contradicts a floating foreground triangle.
+    // Closer depth is an occluder and casts no vote.
+    if(passage&&edge<.44&&z>.005){
+      if(abs(z-cam.z)<eps)surfaceViews++;
+      if(z>cam.z+1.4*eps)clearViews++;
+    }
     float conf=(1.-smoothstep(.40,.49,edge))*smoothstep(.80,.995,dot(ray,normalize(d)))*
       (1.-smoothstep(.05,.36,dist))*(1.-smoothstep(eps,2.*eps,abs(z-cam.z)));
     if(clean && layer!=3){
@@ -131,6 +257,7 @@ async function openTour(){
     sum+=textureLod(photos,st,0.).rgb*weight;
     total+=weight;best=max(best,conf);
    }
+   if(clearViews>=2&&surfaceViews==0)discard;
    float trust=smoothstep(.09,.88,best);
    if(total>.00001)base=mix(base,sum/total,trust);
 
@@ -169,6 +296,11 @@ async function openTour(){
    ] : await Promise.all(names.map(n=>load(n)));
    if(name==='main'&&shell)mapVertices=new Int16Array(blocks[0]);
    gl.bindVertexArray(vao);
+   if(shell&&(name==='main'||name==='fill')){
+     const sizes=islandSizes(new Int16Array(blocks[0]),new Uint32Array(blocks[2]))
+     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,sizes,gl.STATIC_DRAW)
+     gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,1,gl.UNSIGNED_SHORT,false,0,0)
+   }
    blocks.forEach((data,i)=>{
     const target=i===2?gl.ELEMENT_ARRAY_BUFFER:gl.ARRAY_BUFFER;
     gl.bindBuffer(target,gl.createBuffer());gl.bufferData(target,data,gl.STATIC_DRAW);
@@ -378,6 +510,7 @@ function backingPanels(gl,design,transform=p=>p){
    const from=basis(src),to=basis(dst),factor=len(sub(dst[a],dst[0]))/len(line)
    const transform=p=>dst[0].map((x,j)=>x+factor*from.reduce((s,v,k)=>s+dot(v,sub(p,src[0]))*to[k][j],0))
    if(src.length!==dst.length||!src.every((p,i)=>len(sub(transform(p),dst[i]))<.0001))return null
+   passageMap(gl,data,[prog],transform)
    return backingPanels(gl,data.design,transform)
  }
  let studioData,backing
@@ -435,7 +568,7 @@ function backingPanels(gl,design,transform=p=>p){
    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
    gl.viewport(0,0,w,h);gl.stencilMask(255);
    const isClean=!!shell&&$('#clean').checked;
-   if(isClean)gl.clearColor(1,0,1,1);else gl.clearColor(.043,.075,.11,1);
+   if(isClean)gl.clearColor(.32,.28,.23,1);else gl.clearColor(.043,.075,.11,1);
    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
    const co=Math.cos(yaw),si=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
    gl.uniform3fv(loc('eye'),eye);gl.uniform4f(loc('angle'),co,si,cp,sp);
@@ -450,6 +583,7 @@ function backingPanels(gl,design,transform=p=>p){
    }
    gl.uniform4fv(loc('cameras[0]'),eyes);gl.uniformMatrix3fv(loc('rotations[0]'),false,rots);
    gl.uniform1i(loc('clean'),isClean);
+   gl.uniform1i(loc('filterPassage'),!!backing&&isClean);
    groups.forEach((name,i)=>{
     if((isClean&&i===2)||(!isClean&&i===3))return;
     // Stencil coverage alone cannot distinguish a wall from geometry behind it.
@@ -542,7 +676,7 @@ function backingPanels(gl,design,transform=p=>p){
      await new Promise((resolve,reject)=>{
        const timeout=setTimeout(()=>reject(Error('Studio timed out')),20000);
        frame.onload=()=>{clearTimeout(timeout);resolve()};
-       frame.src='studio.html?v=12';
+       frame.src='studio.html?v=13';
      });
      stop();explore();pause();frame.hidden=false;$('main').inert=true;
      reopen=frame.contentWindow.launchStudio(payload,+path.value,closeStudio);
